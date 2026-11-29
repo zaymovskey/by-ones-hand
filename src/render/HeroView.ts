@@ -1,11 +1,14 @@
 import type Phaser from 'phaser';
 import {
-  HERO_BODY_RADIUS,
+  BODY_DEPTH,
+  BODY_FRONT,
+  BODY_SHOULDER_WIDTH,
   SWORD_DAMAGE_LENGTH,
   SWORD_GAP,
   SWORD_LENGTH,
   SWORD_REACH_RADIUS,
   SWORD_SECTOR_HALF_ANGLE,
+  SWORD_THICKNESS,
 } from '../simulation/heroLayout';
 
 /** Картинка главного героя. Читает данные снимка, правила не считает. */
@@ -16,12 +19,18 @@ export class HeroView {
   private readonly swordRoot: Phaser.GameObjects.Container;
 
   constructor(scene: Phaser.Scene) {
-    const body = scene.add.circle(0, 0, HERO_BODY_RADIUS, 0xc4c8cc);
+    // Прямоугольник-плечи: ширина по Y, глубина по X (вперёд = +X).
+    const body = scene.add.rectangle(
+      0,
+      0,
+      BODY_DEPTH,
+      BODY_SHOULDER_WIDTH,
+      0xc4c8cc,
+    );
 
     const sector = scene.add.graphics();
     sector.fillStyle(0x6a7077, 0.25);
     sector.lineStyle(2, 0x8a9098, 0.7);
-    // Локально «вперёд» = +X; полкруга ±90°.
     sector.beginPath();
     sector.moveTo(0, 0);
     sector.arc(
@@ -37,17 +46,17 @@ export class HeroView {
     sector.strokePath();
 
     const damage = scene.add.rectangle(
-      HERO_BODY_RADIUS + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
+      BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
       0,
       SWORD_DAMAGE_LENGTH,
-      10,
+      SWORD_THICKNESS,
       0xff0000,
     );
     const sword = scene.add.rectangle(
-      HERO_BODY_RADIUS + SWORD_GAP + SWORD_LENGTH / 2,
+      BODY_FRONT + SWORD_GAP + SWORD_LENGTH / 2,
       0,
       SWORD_LENGTH,
-      10,
+      SWORD_THICKNESS,
       0x9a9ea3,
     );
 
@@ -63,7 +72,6 @@ export class HeroView {
   }): void {
     this.root.setPosition(hero.x, hero.y);
     this.root.setRotation(hero.bodyFacing);
-    // Угол меча относительно корпуса.
     this.swordRoot.setRotation(hero.swordAngle - hero.bodyFacing);
   }
 }

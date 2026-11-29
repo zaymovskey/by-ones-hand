@@ -23,7 +23,8 @@ export class Hero {
   private bodyFacing = 0;
   /** Абсолютный угол меча в мире (радианы). */
   private swordAngle = 0;
-  private readonly speed = 360;
+  /** Под новый масштаб тела (~2–3 диаметра корпуса в секунду). */
+  private readonly speed = 200;
 
   applyMovement(move: MoveCommand, deltaSeconds: number): void {
     const length = Math.hypot(move.x, move.y);

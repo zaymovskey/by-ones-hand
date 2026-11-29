@@ -1,9 +1,14 @@
-import { Hero, type CursorCommand, type MoveCommand } from './Hero';
+import { Enemy } from "./Enemy";
+import { Hero, type CursorCommand, type MoveCommand } from "./Hero";
 
-export type { CursorCommand, MoveCommand } from './Hero';
+export type { CursorCommand, MoveCommand } from "./Hero";
 
 /** Публичная readonly-граница, которую потребляет слой представления. */
 export interface SimulationSnapshot {
+  readonly enemy: {
+    readonly x: number;
+    readonly y: number;
+  };
   readonly hero: {
     readonly x: number;
     readonly y: number;
@@ -15,6 +20,7 @@ export interface SimulationSnapshot {
 /** Чистый TypeScript: без Phaser, DOM, таймеров и зависимостей от рендера. */
 export class Simulation {
   private readonly hero = new Hero();
+  private readonly enemy = new Enemy();
   private move: MoveCommand = { x: 0, y: 0 };
   private cursor: CursorCommand = { x: 0, y: 0 };
 
@@ -34,7 +40,7 @@ export class Simulation {
   step(deltaSeconds: number): void {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
       throw new RangeError(
-        'Simulation step must be a positive finite duration.',
+        "Simulation step must be a positive finite duration.",
       );
     }
 
@@ -44,6 +50,7 @@ export class Simulation {
   getSnapshot(): SimulationSnapshot {
     return {
       hero: this.hero.getSnapshot(),
+      enemy: this.enemy.getSnapshot(),
     };
   }
 }
