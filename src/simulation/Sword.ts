@@ -4,6 +4,7 @@ import {
   BODY_FRONT,
   SWORD_DAMAGE_LENGTH,
   SWORD_GAP,
+  SWORD_LATERAL_OFFSET,
   SWORD_LENGTH,
   SWORD_SECTOR_HALF_ANGLE,
   SWORD_THICKNESS,
@@ -116,14 +117,17 @@ export class Sword {
     this.angle = bodyFacing + relative;
   }
 
-  /** Зона урона всегда полной досягаемости — совпадает с красным маркером. */
+  /** Зона урона всегда полной досягаемости — совпадает с маркером (с тем же боковым сдвигом). */
   getDamageBox(ownerX: number, ownerY: number): Obb {
     const dirX = Math.cos(this.angle);
     const dirY = Math.sin(this.angle);
+    // Перпендикуляр к клинку = локальный +Y меча.
+    const sideX = -dirY * SWORD_LATERAL_OFFSET;
+    const sideY = dirX * SWORD_LATERAL_OFFSET;
     const centerDist = BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2;
     return {
-      x: ownerX + dirX * centerDist,
-      y: ownerY + dirY * centerDist,
+      x: ownerX + dirX * centerDist + sideX,
+      y: ownerY + dirY * centerDist + sideY,
       halfWidth: SWORD_DAMAGE_LENGTH / 2,
       halfHeight: SWORD_THICKNESS / 2,
       angle: this.angle,

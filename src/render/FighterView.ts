@@ -1,10 +1,15 @@
 import type Phaser from 'phaser';
+import { solveTwoHandedSwordArms, type ArmPose } from '../simulation/armIk';
 import {
+  ARM_THICKNESS,
   BODY_DEPTH,
   BODY_FRONT,
   BODY_SHOULDER_WIDTH,
+  HEAD_FORWARD,
+  HEAD_RADIUS,
   SWORD_DAMAGE_LENGTH,
   SWORD_GAP,
+  SWORD_LATERAL_OFFSET,
   SWORD_LENGTH,
   SWORD_REACH_RADIUS,
   SWORD_SECTOR_HALF_ANGLE,
@@ -28,16 +33,39 @@ const HEALTH_BAR_HEIGHT = 8;
 /** Над плечами, без поворота корпуса — полоска всегда горизонтальна. */
 const HEALTH_BAR_OFFSET_Y = -(BODY_SHOULDER_WIDTH / 2 + 18);
 
-/** Общая картинка бойца: корпус, клинок; сектор/reach — по флагам. */
+/** Одна рука: плечо→локоть и локоть→кисть. */
+class ArmView {
+  private readonly upper: Phaser.GameObjects.Rectangle;
+  private readonly forearm: Phaser.GameObjects.Rectangle;
+
+  constructor(scene: Phaser.Scene, color: number) {
+    this.upper = scene.add.rectangle(0, 0, 10, ARM_THICKNESS, color);
+    this.forearm = scene.add.rectangle(0, 0, 10, ARM_THICKNESS, color);
+  }
+
+  objects(): Phaser.GameObjects.GameObject[] {
+    return [this.upper, this.forearm];
+  }
+
+  sync(pose: ArmPose): void {
+    placeBone(this.upper, pose.shoulder, pose.elbow);
+    placeBone(this.forearm, pose.elbow, pose.hand);
+  }
+}
+
+/** Общая картинка бойца: корпус, руки (IK), клинок; сектор/reach — по флагам. */
 export class FighterView {
   private readonly root: Phaser.GameObjects.Container;
   private readonly swordRoot: Phaser.GameObjects.Container;
   private readonly sectorHighlight: Phaser.GameObjects.Graphics | null;
   private readonly blade: Phaser.GameObjects.Rectangle;
+  private readonly damageReach: Phaser.GameObjects.Rectangle;
   /** Рамка вокруг корпуса: видна от старта удара до полного конца анимации. */
   private readonly attackCue: Phaser.GameObjects.Rectangle;
   private readonly healthBg: Phaser.GameObjects.Rectangle;
   private readonly healthFill: Phaser.GameObjects.Rectangle;
+  private readonly leftArm: ArmView;
+  private readonly rightArm: ArmView;
   private readonly showSector: boolean;
 
   constructor(
@@ -47,6 +75,7 @@ export class FighterView {
   ) {
     this.showSector = options.showSector ?? false;
     const showReach = options.showReach ?? false;
+    const armColor = shadeColor(bodyColor, 0.72);
 
     this.attackCue = scene.add.rectangle(
       0,
@@ -81,6 +110,17 @@ export class FighterView {
       BODY_SHOULDER_WIDTH,
       bodyColor,
     );
+    // Круглая голова сверху — только декор, в симуляцию не входит.
+    const head = scene.add.circle(
+      HEAD_FORWARD,
+      0,
+      HEAD_RADIUS,
+      shadeColor(bodyColor, 1.08),
+    );
+    head.setStrokeStyle(2, shadeColor(bodyColor, 0.55), 0.85);
+
+    this.leftArm = new ArmView(scene, armColor);
+    this.rightArm = new ArmView(scene, armColor);
 
     const rootChildren: Phaser.GameObjects.GameObject[] = [];
 
@@ -122,22 +162,30 @@ export class FighterView {
     }
 
     // Приглушённый тёмно-бордовый маркер досягаемости — не кислотный UI-красный.
-    const damageReach = scene.add.rectangle(
+    this.damageReach = scene.add.rectangle(
       BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
-      0,
+      SWORD_LATERAL_OFFSET,
       SWORD_DAMAGE_LENGTH,
       SWORD_THICKNESS,
       0x5a3034,
     );
-    damageReach.setVisible(showReach);
+    this.damageReach.setVisible(showReach);
 
     this.blade = scene.add.rectangle(0, 0, SWORD_LENGTH, SWORD_THICKNESS, 0x9a9ea3);
 
-    this.swordRoot = scene.add.container(0, 0, [damageReach, this.blade]);
-    rootChildren.push(this.attackCue, body, this.swordRoot);
+    this.swordRoot = scene.add.container(0, 0, [this.damageReach, this.blade]);
+    rootChildren.push(
+      this.attackCue,
+      body,
+      ...this.leftArm.objects(),
+      ...this.rightArm.objects(),
+      head,
+      this.swordRoot,
+    );
     this.root = scene.add.container(0, 0, rootChildren);
 
     this.layoutBlade(SWORD_LENGTH);
+    this.layoutArms(0);
   }
 
   sync(fighter: {
@@ -157,12 +205,19 @@ export class FighterView {
     const relativeSwordAngle = wrapAngle(fighter.swordAngle - fighter.bodyFacing);
     this.swordRoot.setRotation(relativeSwordAngle);
     this.layoutBlade(fighter.swordLength);
+    this.layoutArms(relativeSwordAngle);
     if (this.showSector) {
       this.drawSectorHighlight(fighter.swordSectorSlot);
     }
     this.setAttackCueStyle(fighter.attackParried);
     this.attackCue.setVisible(fighter.attacking);
     this.layoutHealthBar(fighter.x, fighter.y, fighter.health, fighter.maxHealth);
+  }
+
+  private layoutArms(relativeSwordAngle: number): void {
+    const arms = solveTwoHandedSwordArms(relativeSwordAngle);
+    this.leftArm.sync(arms.left);
+    this.rightArm.sync(arms.right);
   }
 
   private layoutHealthBar(
@@ -194,7 +249,14 @@ export class FighterView {
 
   private layoutBlade(swordLength: number): void {
     this.blade.setSize(swordLength, SWORD_THICKNESS);
-    this.blade.setPosition(BODY_FRONT + SWORD_GAP + swordLength / 2, 0);
+    this.blade.setPosition(
+      BODY_FRONT + SWORD_GAP + swordLength / 2,
+      SWORD_LATERAL_OFFSET,
+    );
+    this.damageReach.setPosition(
+      BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
+      SWORD_LATERAL_OFFSET,
+    );
   }
 
   /** Подсветка слота по выбору курсора, а не по текущему углу в пути. */
@@ -219,6 +281,26 @@ export class FighterView {
     this.sectorHighlight.closePath();
     this.sectorHighlight.fillPath();
   }
+}
+
+function placeBone(
+  bone: Phaser.GameObjects.Rectangle,
+  from: { readonly x: number; readonly y: number },
+  to: { readonly x: number; readonly y: number },
+): void {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  bone.setSize(Math.max(length, 1), ARM_THICKNESS);
+  bone.setPosition((from.x + to.x) / 2, (from.y + to.y) / 2);
+  bone.setRotation(Math.atan2(dy, dx));
+}
+
+function shadeColor(color: number, factor: number): number {
+  const r = Math.min(255, Math.floor(((color >> 16) & 0xff) * factor));
+  const g = Math.min(255, Math.floor(((color >> 8) & 0xff) * factor));
+  const b = Math.min(255, Math.floor((color & 0xff) * factor));
+  return (r << 16) | (g << 8) | b;
 }
 
 function wrapAngle(angle: number): number {
