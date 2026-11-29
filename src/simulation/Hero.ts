@@ -1,13 +1,17 @@
 import type { Obb } from './collision';
 import type { Focusable } from './Focusable';
 import {
+  ATTACK_RECOVERY_SECONDS,
+  ATTACK_WINDUP_SECONDS,
   BODY_DEPTH,
   BODY_FRONT,
   BODY_SHOULDER_WIDTH,
   SWORD_DAMAGE_LENGTH,
   SWORD_GAP,
+  SWORD_LENGTH,
   SWORD_SECTOR_HALF_ANGLE,
   SWORD_THICKNESS,
+  SWORD_WINDUP_LENGTH,
 } from './heroLayout';
 
 /** Намерение движения: оси примерно от -1 до 1. */
@@ -22,6 +26,8 @@ export interface CursorCommand {
   readonly y: number;
 }
 
+type AttackPhase = 'idle' | 'windup' | 'recovery';
+
 /** Главный герой в симуляции: позиция, движение, направление меча. Без Phaser. */
 export class Hero {
   private x = -200;
@@ -30,10 +36,16 @@ export class Hero {
   private bodyFacing = 0;
   /** Абсолютный угол меча в мире (радианы). */
   private swordAngle = 0;
+  /** Текущая длина клинка (анимация атаки меняет её). */
+  private swordLength = SWORD_LENGTH;
   /** Под новый масштаб тела (~2–3 диаметра корпуса в секунду). */
   private readonly speed = 200;
   /** Режим фокуса: null = свободный корпус, иначе смотрим в центр цели. */
   private focusTarget: Focusable | null = null;
+
+  private attackPhase: AttackPhase = 'idle';
+  /** Сколько секунд уже длится текущая фаза атаки. */
+  private attackPhaseElapsed = 0;
 
   setFocus(target: Focusable | null): void {
     this.focusTarget = target;
@@ -85,6 +97,58 @@ export class Hero {
     };
   }
 
+  /** Начать замах, если сейчас не в атаке. */
+  tryStartAttack(): void {
+    if (this.attackPhase !== 'idle') {
+      return;
+    }
+    this.attackPhase = 'windup';
+    this.attackPhaseElapsed = 0;
+  }
+
+  /**
+   * Крутить фазы атаки на фиксированном шаге.
+   * @returns true в тот шаг, когда длина впервые достигла ударной — пора считать попадание.
+   */
+  updateAttack(deltaSeconds: number): boolean {
+    if (this.attackPhase === 'idle') {
+      return false;
+    }
+
+    this.attackPhaseElapsed += deltaSeconds;
+
+    if (this.attackPhase === 'windup') {
+      const t = Math.min(1, this.attackPhaseElapsed / ATTACK_WINDUP_SECONDS);
+      this.swordLength = lerp(
+        SWORD_LENGTH,
+        SWORD_WINDUP_LENGTH,
+        easeInOutCubic(t),
+      );
+      if (t >= 1) {
+        // Резкий выпад: длина сразу до зоны урона → в этом же шаге считаем попадание.
+        this.swordLength = SWORD_DAMAGE_LENGTH;
+        this.attackPhase = 'recovery';
+        this.attackPhaseElapsed = 0;
+        return true;
+      }
+      return false;
+    }
+
+    // recovery: от длины урона обратно к обычной стойке.
+    const t = Math.min(1, this.attackPhaseElapsed / ATTACK_RECOVERY_SECONDS);
+    this.swordLength = lerp(
+      SWORD_DAMAGE_LENGTH,
+      SWORD_LENGTH,
+      easeInOutCubic(t),
+    );
+    if (t >= 1) {
+      this.attackPhase = 'idle';
+      this.attackPhaseElapsed = 0;
+      this.swordLength = SWORD_LENGTH;
+    }
+    return false;
+  }
+
   /** Направить меч к курсору, но только внутри переднего сектора корпуса. */
   aimSwordToward(cursor: CursorCommand): void {
     const dx = cursor.x - this.x;
@@ -107,12 +171,14 @@ export class Hero {
     readonly y: number;
     readonly bodyFacing: number;
     readonly swordAngle: number;
+    readonly swordLength: number;
   } {
     return {
       x: this.x,
       y: this.y,
       bodyFacing: this.bodyFacing,
       swordAngle: this.swordAngle,
+      swordLength: this.swordLength,
     };
   }
 
@@ -125,7 +191,7 @@ export class Hero {
     this.y = y;
   }
 
-  /** Красная зона урона — тот же повёрнутый прямоугольник, что на экране. */
+  /** Зона урона всегда полной досягаемости — совпадает с красным маркером. */
   getDamageBox(): Obb {
     const dirX = Math.cos(this.swordAngle);
     const dirY = Math.sin(this.swordAngle);
@@ -148,4 +214,13 @@ function wrapAngle(angle: number): number {
 
 function clampAngle(angle: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, angle));
+}
+
+function lerp(from: number, to: number, t: number): number {
+  return from + (to - from) * t;
+}
+
+/** Плавный разгон и торможение (0…1 → 0…1). */
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }

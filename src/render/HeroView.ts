@@ -19,6 +19,8 @@ export class HeroView {
   private readonly swordRoot: Phaser.GameObjects.Container;
   /** Лёгкая подсветка активного из трёх секторов. */
   private readonly sectorHighlight: Phaser.GameObjects.Graphics;
+  /** Серый клинок — его длина анимируется при атаке. */
+  private readonly blade: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene) {
     // Прямоугольник-плечи: ширина по Y, глубина по X (вперёд = +X).
@@ -65,28 +67,25 @@ export class HeroView {
 
     this.sectorHighlight = scene.add.graphics();
 
-    const damage = scene.add.rectangle(
+    // Красная зона всегда полной длины — маркер «до куда дотянется удар».
+    const damageReach = scene.add.rectangle(
       BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
       0,
       SWORD_DAMAGE_LENGTH,
       SWORD_THICKNESS,
       0xff0000,
     );
-    const sword = scene.add.rectangle(
-      BODY_FRONT + SWORD_GAP + SWORD_LENGTH / 2,
-      0,
-      SWORD_LENGTH,
-      SWORD_THICKNESS,
-      0x9a9ea3,
-    );
+    this.blade = scene.add.rectangle(0, 0, SWORD_LENGTH, SWORD_THICKNESS, 0x9a9ea3);
 
-    this.swordRoot = scene.add.container(0, 0, [damage, sword]);
+    this.swordRoot = scene.add.container(0, 0, [damageReach, this.blade]);
     this.root = scene.add.container(0, 0, [
       sector,
       this.sectorHighlight,
       body,
       this.swordRoot,
     ]);
+
+    this.layoutBlade(SWORD_LENGTH);
   }
 
   sync(hero: {
@@ -94,12 +93,20 @@ export class HeroView {
     readonly y: number;
     readonly bodyFacing: number;
     readonly swordAngle: number;
+    readonly swordLength: number;
   }): void {
     this.root.setPosition(hero.x, hero.y);
     this.root.setRotation(hero.bodyFacing);
     const relativeSwordAngle = wrapAngle(hero.swordAngle - hero.bodyFacing);
     this.swordRoot.setRotation(relativeSwordAngle);
+    this.layoutBlade(hero.swordLength);
     this.drawSectorHighlight(relativeSwordAngle);
+  }
+
+  /** Только серый клинок следует за анимацией; красная зона не трогаем. */
+  private layoutBlade(swordLength: number): void {
+    this.blade.setSize(swordLength, SWORD_THICKNESS);
+    this.blade.setPosition(BODY_FRONT + SWORD_GAP + swordLength / 2, 0);
   }
 
   private drawSectorHighlight(relativeSwordAngle: number): void {

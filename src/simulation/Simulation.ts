@@ -18,6 +18,7 @@ export interface SimulationSnapshot {
     readonly y: number;
     readonly bodyFacing: number;
     readonly swordAngle: number;
+    readonly swordLength: number;
   };
 }
 
@@ -27,7 +28,11 @@ export class Simulation {
   private readonly enemy = new Enemy();
   private move: MoveCommand = { x: 0, y: 0 };
   private cursor: CursorCommand = { x: 0, y: 0 };
-  private attack: boolean = false;
+  /**
+   * Клик «защёлкнут», пока его не заберёт step.
+   * Иначе кадр без fixed-step теряет атаку: следующий кадр пишет false поверх.
+   */
+  private attackQueued = false;
 
   constructor() {
     // Пока по умолчанию держим фокус на единственном враге.
@@ -44,7 +49,9 @@ export class Simulation {
   }
 
   setAttackCommand(attack: boolean): void {
-    this.attack = attack;
+    if (attack) {
+      this.attackQueued = true;
+    }
   }
 
   setMoveCommand(command: MoveCommand): void {
@@ -62,19 +69,10 @@ export class Simulation {
     this.hero.aimSwordToward(this.cursor);
   }
 
-  resolveAttack(): void {
-    if (!this.attack) {
-      return;
-    }
-
-    const hit = obbIntersects(this.hero.getDamageBox(), this.enemy.getHitBox());
-    console.log(hit ? "hit" : "miss");
-  }
-
   step(deltaSeconds: number): void {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
       throw new RangeError(
-        "Simulation step must be a positive finite duration.",
+        'Simulation step must be a positive finite duration.',
       );
     }
     const prevPosition = this.hero.getPosition();
@@ -103,6 +101,21 @@ export class Simulation {
     }
 
     this.hero.updateBodyFacingFromFocus();
+
+    // Клик — только старт замаха; попадание считается в момент выпада.
+    if (this.attackQueued) {
+      this.hero.tryStartAttack();
+      this.attackQueued = false;
+    }
+
+    const struck = this.hero.updateAttack(deltaSeconds);
+    if (struck) {
+      const hit = obbIntersects(
+        this.hero.getDamageBox(),
+        this.enemy.getHitBox(),
+      );
+      console.log(hit ? 'hit' : 'miss');
+    }
   }
 
   getSnapshot(): SimulationSnapshot {

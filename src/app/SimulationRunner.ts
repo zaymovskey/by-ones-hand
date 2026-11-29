@@ -39,7 +39,6 @@ export class SimulationRunner {
     }
 
     this.simulation.applyCursor();
-    this.simulation.resolveAttack();
 
     return this.simulation.getSnapshot();
   }

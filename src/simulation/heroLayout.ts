@@ -17,6 +17,12 @@ export const SWORD_DAMAGE_EXTRA = 43;
 export const SWORD_DAMAGE_LENGTH = SWORD_LENGTH + SWORD_DAMAGE_EXTRA;
 export const SWORD_THICKNESS = 9;
 
+/** Минимальная длина клинка на замахе (вид сверху: меч «собран»). */
+export const SWORD_WINDUP_LENGTH = SWORD_LENGTH * 0.28;
+/** Длительности фаз атаки (секунды симуляции). */
+export const ATTACK_WINDUP_SECONDS = 0.2;
+export const ATTACK_RECOVERY_SECONDS = 0.25;
+
 /** От центра тела до кончика красной зоны — радиус сектора досягаемости. */
 export const SWORD_REACH_RADIUS = BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH;
 
