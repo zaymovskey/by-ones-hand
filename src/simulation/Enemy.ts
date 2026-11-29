@@ -39,15 +39,28 @@ export class Enemy extends Actor {
     this.sword.retargetActiveSlot(this.bodyFacing);
   }
 
-  /** ПКМ героя: успех только пока замах (индикация горит, выпада ещё не было). */
-  tryParry(): void {
-    if (this.attack.canBeParried()) {
-      this.parried = true;
+  /**
+   * ПКМ героя: успех только пока замах (индикация горит, выпада ещё не было).
+   * @returns true если парирование только что принято (для старта анимации героя).
+   */
+  tryParry(): boolean {
+    if (!this.attack.canBeParried() || this.parried) {
+      return false;
     }
+    this.parried = true;
+    return true;
   }
 
   isParried(): boolean {
     return this.parried;
+  }
+
+  getSwordSectorSlot(): number {
+    return this.sword.getActiveSectorSlot();
+  }
+
+  getSwordAngle(): number {
+    return this.sword.getAngle();
   }
 
   /**

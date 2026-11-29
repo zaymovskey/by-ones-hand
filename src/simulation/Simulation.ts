@@ -142,9 +142,6 @@ export class Simulation {
 
     this.hero.updateBodyFacingFromFocus();
     this.enemy.updateBodyFacingFromFocus();
-    // Сначала меч догоняет курсор (тяжесть), потом фазы атаки / хит по уже актуальному углу.
-    this.hero.aimSwordToward(this.cursor);
-    this.hero.updateSwordFollow(deltaSeconds);
 
     // Клик — только старт замаха; попадание считается в момент выпада.
     if (this.attackQueued) {
@@ -167,10 +164,12 @@ export class Simulation {
       }
     }
 
-    // Сначала шаг атаки врага (может только вспыхнуть индикация), потом парирование.
+    // Атака врага, затем парирование — до follow, чтобы отбив начался в этом же шаге.
     const enemyStruck = this.enemy.update(deltaSeconds);
     if (this.parryQueued) {
-      this.enemy.tryParry();
+      if (this.enemy.tryParry()) {
+        this.hero.beginParryGuardTowardWorldAngle(this.enemy.getSwordAngle());
+      }
       this.parryQueued = false;
     }
     if (enemyStruck) {
@@ -190,6 +189,10 @@ export class Simulation {
         }
       }
     }
+
+    // Курсор или линия парирования — после возможного beginParryGuard.
+    this.hero.aimSwordToward(this.cursor);
+    this.hero.updateSwordFollow(deltaSeconds);
   }
 
   getSnapshot(): SimulationSnapshot {

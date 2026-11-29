@@ -1,8 +1,15 @@
-import { Actor } from './Actor';
-import type { Obb } from './collision';
-import { BODY_DEPTH, BODY_SHOULDER_WIDTH } from './heroLayout';
-import { Sword } from './Sword';
-import { SwordAttack } from './SwordAttack';
+import { Actor } from "./Actor";
+import { wrapAngle } from "./angles";
+import type { Obb } from "./collision";
+import {
+  BODY_DEPTH,
+  BODY_SHOULDER_WIDTH,
+  PARRY_GUARD_SECONDS,
+  PARRY_TURN_SPEED,
+} from "./heroLayout";
+import { Sword } from "./Sword";
+import { SwordAttack } from "./SwordAttack";
+import { relativeAngleToSectorSlot } from "./swordSector";
 
 /** Намерение движения: оси примерно от -1 до 1. */
 export interface MoveCommand {
@@ -22,6 +29,8 @@ export class Hero extends Actor {
   private readonly attack = new SwordAttack(this.sword);
   /** Под новый масштаб тела (~2–3 диаметра корпуса в секунду). */
   private readonly speed = 200;
+  /** >0: держим линию парирования, курсор меч не перебивает. */
+  private parryGuardRemaining = 0;
 
   constructor() {
     super(-200, 0, 0);
@@ -58,11 +67,43 @@ export class Hero extends Actor {
     return this.attack.update(deltaSeconds);
   }
 
+  /**
+   * Анимация отбива в слот, где визуально встречается клинок врага.
+   * 1) +π — смотрим навстречу (иначе центр врага = π и уезжает в край).
+   * 2) минус — отражение: у обоих клинок со сдвигом +Y, лицом к лицу
+   *    «его левый» в мире = «наш правый», иначе бока снова не доезжают.
+   */
+  beginParryGuardTowardWorldAngle(enemySwordWorldAngle: number): void {
+    this.parryGuardRemaining = PARRY_GUARD_SECONDS;
+    const towardEnemyLine = wrapAngle(
+      enemySwordWorldAngle + Math.PI - this.bodyFacing,
+    );
+    const guardRelative = wrapAngle(-towardEnemyLine);
+    const slot = relativeAngleToSectorSlot(guardRelative);
+    this.sword.setSectorSlot(slot, this.bodyFacing);
+  }
+
+  isParrying(): boolean {
+    return this.parryGuardRemaining > 0;
+  }
+
   aimSwordToward(cursor: CursorCommand): void {
+    if (this.parryGuardRemaining > 0) {
+      return;
+    }
     this.sword.aimToward(cursor.x, cursor.y, this.x, this.y, this.bodyFacing);
   }
 
   updateSwordFollow(deltaSeconds: number): void {
+    if (this.parryGuardRemaining > 0) {
+      this.parryGuardRemaining = Math.max(
+        0,
+        this.parryGuardRemaining - deltaSeconds,
+      );
+      this.sword.retargetActiveSlot(this.bodyFacing);
+      this.sword.follow(deltaSeconds, this.bodyFacing, PARRY_TURN_SPEED);
+      return;
+    }
     this.sword.follow(deltaSeconds, this.bodyFacing);
   }
 
@@ -89,8 +130,9 @@ export class Hero extends Actor {
       swordAngle: this.sword.getAngle(),
       swordLength: this.sword.getLength(),
       swordSectorSlot: this.sword.getActiveSectorSlot(),
-      attacking: this.attack.isAttacking(),
-      attackParried: false,
+      attacking: this.attack.isAttacking() || this.isParrying(),
+      // Зелёная рамка на герое, пока идёт анимация отбива.
+      attackParried: this.isParrying(),
       health: this.getHealth(),
       maxHealth: this.getMaxHealth(),
     };

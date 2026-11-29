@@ -46,6 +46,9 @@ export const SWORD_SECTOR_HALF_ANGLE = Math.PI / 8;
  * Меньше — тяжелее / дольше догоняет курсор; больше — резче.
  */
 export const SWORD_TURN_SPEED = 2.5;
+/** Парирование: как долго держим «линию отбива» и как быстро меч туда доезжает. */
+export const PARRY_GUARD_SECONDS = 0.4;
+export const PARRY_TURN_SPEED = 14;
 
 /** Очки здоровья бойца и урон одного попадания. */
 export const FIGHTER_MAX_HEALTH = 3;

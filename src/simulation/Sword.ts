@@ -96,10 +96,17 @@ export class Sword {
       bodyFacing + sectorSlotRestRelative(this.activeSectorSlot);
   }
 
-  /** Догонять desired с ограниченной угловой скоростью, затем зажать в сектор. */
-  follow(deltaSeconds: number, bodyFacing: number): void {
+  /**
+   * Догонять desired с ограниченной угловой скоростью, затем зажать в сектор.
+   * turnSpeed — опционально быстрее обычной тяжести (парирование).
+   */
+  follow(
+    deltaSeconds: number,
+    bodyFacing: number,
+    turnSpeed: number = SWORD_TURN_SPEED,
+  ): void {
     const delta = wrapAngle(this.desiredAngle - this.angle);
-    const maxStep = SWORD_TURN_SPEED * deltaSeconds;
+    const maxStep = turnSpeed * deltaSeconds;
     if (Math.abs(delta) <= maxStep) {
       this.angle = this.desiredAngle;
     } else {
