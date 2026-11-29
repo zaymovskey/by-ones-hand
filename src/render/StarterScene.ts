@@ -12,6 +12,7 @@ export type UpdateWorld = (
   frameSeconds: number,
   move: MoveCommand,
   cursor: CursorCommand,
+  attack: boolean,
 ) => SimulationSnapshot;
 
 /** Только представление. Сцена не владеет и не меняет состояние симуляции. */
@@ -25,6 +26,8 @@ export class StarterScene extends Phaser.Scene {
     S: Phaser.Input.Keyboard.Key;
     D: Phaser.Input.Keyboard.Key;
   };
+
+  private wasLeftDown = false;
 
   constructor(updateWorld: UpdateWorld) {
     super({ key: "StarterScene" });
@@ -58,8 +61,14 @@ export class StarterScene extends Phaser.Scene {
       y: pointer.worldY,
     };
 
+    const leftDown = pointer.leftButtonDown();
+    const attack = leftDown && !this.wasLeftDown;
+    this.wasLeftDown = leftDown;
+
     const deltaSeconds = deltaMilliseconds / 1000;
-    const snapshot = this.updateWorld(deltaSeconds, heroMove, cursor);
+
+    // Снимок из SimulationRunner
+    const snapshot = this.updateWorld(deltaSeconds, heroMove, cursor, attack);
     this.renderSnapshot(snapshot);
   }
 

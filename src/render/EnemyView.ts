@@ -14,11 +14,14 @@ export class EnemyView {
       0x8b3a3a,
     );
     this.root = scene.add.container(0, 0, [body]);
-    // Пока смотрит влево (−X), навстречу герою справа от него.
-    this.root.setRotation(Math.PI);
   }
 
-  sync(enemy: { readonly x: number; readonly y: number }): void {
+  sync(enemy: {
+    readonly x: number;
+    readonly y: number;
+    readonly bodyFacing: number;
+  }): void {
     this.root.setPosition(enemy.x, enemy.y);
+    this.root.setRotation(enemy.bodyFacing);
   }
 }

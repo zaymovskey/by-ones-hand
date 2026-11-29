@@ -1,13 +1,15 @@
-import { Enemy } from "./Enemy";
-import { Hero, type CursorCommand, type MoveCommand } from "./Hero";
+import { obbIntersects } from './collision';
+import { Enemy } from './Enemy';
+import { Hero, type CursorCommand, type MoveCommand } from './Hero';
 
-export type { CursorCommand, MoveCommand } from "./Hero";
+export type { CursorCommand, MoveCommand } from './Hero';
 
 /** Публичная readonly-граница, которую потребляет слой представления. */
 export interface SimulationSnapshot {
   readonly enemy: {
     readonly x: number;
     readonly y: number;
+    readonly bodyFacing: number;
   };
   readonly hero: {
     readonly x: number;
@@ -23,6 +25,11 @@ export class Simulation {
   private readonly enemy = new Enemy();
   private move: MoveCommand = { x: 0, y: 0 };
   private cursor: CursorCommand = { x: 0, y: 0 };
+  private attack: boolean = false;
+
+  setAttackCommand(attack: boolean): void {
+    this.attack = attack;
+  }
 
   setMoveCommand(command: MoveCommand): void {
     this.move = command;
@@ -35,6 +42,18 @@ export class Simulation {
   /** Обновить угол меча по курсору (с ограничением сектора). */
   applyCursor(): void {
     this.hero.aimSwordToward(this.cursor);
+  }
+
+  resolveAttack(): void {
+    if (!this.attack) {
+      return;
+    }
+
+    const hit = obbIntersects(
+      this.hero.getDamageBox(),
+      this.enemy.getHitBox(),
+    );
+    console.log(hit ? 'hit' : 'miss');
   }
 
   step(deltaSeconds: number): void {

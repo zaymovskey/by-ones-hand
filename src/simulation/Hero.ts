@@ -1,4 +1,11 @@
-import { SWORD_SECTOR_HALF_ANGLE } from "./heroLayout";
+import type { Obb } from './collision';
+import {
+  BODY_FRONT,
+  SWORD_DAMAGE_LENGTH,
+  SWORD_GAP,
+  SWORD_SECTOR_HALF_ANGLE,
+  SWORD_THICKNESS,
+} from './heroLayout';
 
 /** Намерение движения: оси примерно от -1 до 1. */
 export interface MoveCommand {
@@ -66,6 +73,20 @@ export class Hero {
       y: this.y,
       bodyFacing: this.bodyFacing,
       swordAngle: this.swordAngle,
+    };
+  }
+
+  /** Красная зона урона — тот же повёрнутый прямоугольник, что на экране. */
+  getDamageBox(): Obb {
+    const dirX = Math.cos(this.swordAngle);
+    const dirY = Math.sin(this.swordAngle);
+    const centerDist = BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2;
+    return {
+      x: this.x + dirX * centerDist,
+      y: this.y + dirY * centerDist,
+      halfWidth: SWORD_DAMAGE_LENGTH / 2,
+      halfHeight: SWORD_THICKNESS / 2,
+      angle: this.swordAngle,
     };
   }
 }

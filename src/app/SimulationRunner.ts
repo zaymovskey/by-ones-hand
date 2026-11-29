@@ -3,7 +3,7 @@ import {
   type CursorCommand,
   type MoveCommand,
   type SimulationSnapshot,
-} from '../simulation/Simulation';
+} from "../simulation/Simulation";
 
 /** Длина одного шага правил мира. Всегда одинаковая, не зависит от FPS. */
 const STEP_SECONDS = 1 / 60;
@@ -25,9 +25,11 @@ export class SimulationRunner {
     frameSeconds: number,
     move: MoveCommand = { x: 0, y: 0 },
     cursor: CursorCommand = { x: 0, y: 0 },
+    attack: boolean = false,
   ): SimulationSnapshot {
     this.simulation.setMoveCommand(move);
     this.simulation.setCursorCommand(cursor);
+    this.simulation.setAttackCommand(attack);
 
     this.accumulator += Math.min(Math.max(frameSeconds, 0), MAX_FRAME_SECONDS);
 
@@ -36,8 +38,8 @@ export class SimulationRunner {
       this.accumulator -= STEP_SECONDS;
     }
 
-    // Курсор каждый кадр, даже если step не вызывался.
     this.simulation.applyCursor();
+    this.simulation.resolveAttack();
 
     return this.simulation.getSnapshot();
   }
