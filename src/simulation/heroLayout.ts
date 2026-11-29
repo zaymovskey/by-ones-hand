@@ -4,22 +4,21 @@
  * Красная зона чуть длиннее клинка — «до куда дотягивает удар».
  */
 /** Ширина плеч (поперёк взгляда). */
-export const BODY_SHOULDER_WIDTH = 68;
+export const BODY_SHOULDER_WIDTH = 92;
 /** Толщина корпуса спереди назад. */
-export const BODY_DEPTH = 40;
+export const BODY_DEPTH = 54;
 /** От центра до груди/переднего края. */
 export const BODY_FRONT = BODY_DEPTH / 2;
 
-export const SWORD_GAP = 6;
-export const SWORD_LENGTH = 60;
+export const SWORD_GAP = 8;
+export const SWORD_LENGTH = 81;
 /** На сколько ударная зона длиннее видимого клинка (носик за остриём). */
-export const SWORD_DAMAGE_EXTRA = 32;
+export const SWORD_DAMAGE_EXTRA = 43;
 export const SWORD_DAMAGE_LENGTH = SWORD_LENGTH + SWORD_DAMAGE_EXTRA;
-export const SWORD_THICKNESS = 7;
+export const SWORD_THICKNESS = 9;
 
 /** От центра тела до кончика красной зоны — радиус сектора досягаемости. */
-export const SWORD_REACH_RADIUS =
-  BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH;
+export const SWORD_REACH_RADIUS = BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH;
 
-/** Полсектора: меч в пределах ±90° от направления корпуса. */
-export const SWORD_SECTOR_HALF_ANGLE = Math.PI / 2;
+/** Полсектора: меч в пределах ±30° от направления корпуса. */
+export const SWORD_SECTOR_HALF_ANGLE = Math.PI / 5;

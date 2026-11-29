@@ -17,6 +17,8 @@ export class HeroView {
   private readonly root: Phaser.GameObjects.Container;
   /** Меч в локальных координатах корпуса (0 = прямо «вперёд»). */
   private readonly swordRoot: Phaser.GameObjects.Container;
+  /** Лёгкая подсветка активного из трёх секторов. */
+  private readonly sectorHighlight: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene) {
     // Прямоугольник-плечи: ширина по Y, глубина по X (вперёд = +X).
@@ -44,6 +46,24 @@ export class HeroView {
     sector.closePath();
     sector.fillPath();
     sector.strokePath();
+    // Делим сектор на 3 равные части (левый/центр/правый) двумя радиальными границами.
+    const thirdBoundaryA = -SWORD_SECTOR_HALF_ANGLE / 3;
+    const thirdBoundaryB = SWORD_SECTOR_HALF_ANGLE / 3;
+    sector.lineStyle(1, 0x8a9098, 0.9);
+    sector.beginPath();
+    sector.moveTo(0, 0);
+    sector.lineTo(
+      Math.cos(thirdBoundaryA) * SWORD_REACH_RADIUS,
+      Math.sin(thirdBoundaryA) * SWORD_REACH_RADIUS,
+    );
+    sector.moveTo(0, 0);
+    sector.lineTo(
+      Math.cos(thirdBoundaryB) * SWORD_REACH_RADIUS,
+      Math.sin(thirdBoundaryB) * SWORD_REACH_RADIUS,
+    );
+    sector.strokePath();
+
+    this.sectorHighlight = scene.add.graphics();
 
     const damage = scene.add.rectangle(
       BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
@@ -61,7 +81,12 @@ export class HeroView {
     );
 
     this.swordRoot = scene.add.container(0, 0, [damage, sword]);
-    this.root = scene.add.container(0, 0, [sector, body, this.swordRoot]);
+    this.root = scene.add.container(0, 0, [
+      sector,
+      this.sectorHighlight,
+      body,
+      this.swordRoot,
+    ]);
   }
 
   sync(hero: {
@@ -72,6 +97,35 @@ export class HeroView {
   }): void {
     this.root.setPosition(hero.x, hero.y);
     this.root.setRotation(hero.bodyFacing);
-    this.swordRoot.setRotation(hero.swordAngle - hero.bodyFacing);
+    const relativeSwordAngle = wrapAngle(hero.swordAngle - hero.bodyFacing);
+    this.swordRoot.setRotation(relativeSwordAngle);
+    this.drawSectorHighlight(relativeSwordAngle);
   }
+
+  private drawSectorHighlight(relativeSwordAngle: number): void {
+    const sectorStart = -SWORD_SECTOR_HALF_ANGLE;
+    const sectorEnd = SWORD_SECTOR_HALF_ANGLE;
+    const sectorWidth = (sectorEnd - sectorStart) / 3;
+
+    let activeStart = sectorStart;
+    if (relativeSwordAngle >= sectorStart + sectorWidth * 2) {
+      activeStart = sectorStart + sectorWidth * 2;
+    } else if (relativeSwordAngle >= sectorStart + sectorWidth) {
+      activeStart = sectorStart + sectorWidth;
+    }
+    const activeEnd = activeStart + sectorWidth;
+
+    this.sectorHighlight.clear();
+    this.sectorHighlight.fillStyle(0xb8bec7, 0.22);
+    this.sectorHighlight.beginPath();
+    this.sectorHighlight.moveTo(0, 0);
+    this.sectorHighlight.arc(0, 0, SWORD_REACH_RADIUS, activeStart, activeEnd, false);
+    this.sectorHighlight.closePath();
+    this.sectorHighlight.fillPath();
+  }
+}
+
+function wrapAngle(angle: number): number {
+  const wrapped = ((angle + Math.PI) % (Math.PI * 2)) - Math.PI;
+  return wrapped <= -Math.PI ? wrapped + Math.PI * 2 : wrapped;
 }

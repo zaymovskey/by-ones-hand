@@ -1,12 +1,17 @@
 import type { Obb } from './collision';
+import type { Focusable } from './Focusable';
 import { BODY_DEPTH, BODY_SHOULDER_WIDTH } from './heroLayout';
 
 /** Статичный враг. Хитбокс = нарисованный прямоугольник-плечи. */
-export class Enemy {
-  private x = 300;
-  private y = -200;
+export class Enemy implements Focusable {
+  private x = 200;
+  private y = 0;
   /** Смотрит влево, навстречу герою справа. */
   private bodyFacing = Math.PI;
+
+  getFocusPoint(): { readonly x: number; readonly y: number } {
+    return { x: this.x, y: this.y };
+  }
 
   getSnapshot(): {
     readonly x: number;

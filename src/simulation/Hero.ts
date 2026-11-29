@@ -1,4 +1,5 @@
-import type { Obb } from "./collision";
+import type { Obb } from './collision';
+import type { Focusable } from './Focusable';
 import {
   BODY_DEPTH,
   BODY_FRONT,
@@ -7,7 +8,7 @@ import {
   SWORD_GAP,
   SWORD_SECTOR_HALF_ANGLE,
   SWORD_THICKNESS,
-} from "./heroLayout";
+} from './heroLayout';
 
 /** Намерение движения: оси примерно от -1 до 1. */
 export interface MoveCommand {
@@ -23,17 +24,44 @@ export interface CursorCommand {
 
 /** Главный герой в симуляции: позиция, движение, направление меча. Без Phaser. */
 export class Hero {
-  private x = 0;
+  private x = -200;
   private y = 0;
-  /**
-   * Куда смотрит корпус. Пока фиксированно +X (вправо).
-   * Позже — ориентация на противника; меч от корпуса отделён.
-   */
+  /** Куда смотрит корпус. При активном фокусе обновляется на цель. */
   private bodyFacing = 0;
   /** Абсолютный угол меча в мире (радианы). */
   private swordAngle = 0;
   /** Под новый масштаб тела (~2–3 диаметра корпуса в секунду). */
   private readonly speed = 200;
+  /** Режим фокуса: null = свободный корпус, иначе смотрим в центр цели. */
+  private focusTarget: Focusable | null = null;
+
+  setFocus(target: Focusable | null): void {
+    this.focusTarget = target;
+  }
+
+  clearFocus(): void {
+    this.focusTarget = null;
+  }
+
+  hasFocus(): boolean {
+    return this.focusTarget !== null;
+  }
+
+  /** Если есть фокус — повернуть корпус к точке цели. */
+  updateBodyFacingFromFocus(): void {
+    if (!this.focusTarget) {
+      return;
+    }
+
+    const point = this.focusTarget.getFocusPoint();
+    const dx = point.x - this.x;
+    const dy = point.y - this.y;
+    if (dx === 0 && dy === 0) {
+      return;
+    }
+
+    this.bodyFacing = Math.atan2(dy, dx);
+  }
 
   applyMovement(move: MoveCommand, deltaSeconds: number): void {
     const length = Math.hypot(move.x, move.y);

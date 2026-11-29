@@ -1,8 +1,10 @@
-import { obbIntersects } from "./collision";
-import { Enemy } from "./Enemy";
-import { Hero, type CursorCommand, type MoveCommand } from "./Hero";
+import { obbIntersects } from './collision';
+import { Enemy } from './Enemy';
+import type { Focusable } from './Focusable';
+import { Hero, type CursorCommand, type MoveCommand } from './Hero';
 
-export type { CursorCommand, MoveCommand } from "./Hero";
+export type { CursorCommand, MoveCommand } from './Hero';
+export type { Focusable } from './Focusable';
 
 /** Публичная readonly-граница, которую потребляет слой представления. */
 export interface SimulationSnapshot {
@@ -27,6 +29,20 @@ export class Simulation {
   private cursor: CursorCommand = { x: 0, y: 0 };
   private attack: boolean = false;
 
+  constructor() {
+    // Пока по умолчанию держим фокус на единственном враге.
+    this.hero.setFocus(this.enemy);
+  }
+
+  /** Включить фокус на любую цель (враг, точка, другой объект). */
+  setHeroFocus(target: Focusable | null): void {
+    this.hero.setFocus(target);
+  }
+
+  clearHeroFocus(): void {
+    this.hero.clearFocus();
+  }
+
   setAttackCommand(attack: boolean): void {
     this.attack = attack;
   }
@@ -41,6 +57,8 @@ export class Simulation {
 
   /** Обновить угол меча по курсору (с ограничением сектора). */
   applyCursor(): void {
+    // Фокус корпуса каждый кадр: сектор меча всегда относительно актуального взгляда.
+    this.hero.updateBodyFacingFromFocus();
     this.hero.aimSwordToward(this.cursor);
   }
 
@@ -83,6 +101,8 @@ export class Simulation {
         this.hero.setPosition(afterX.x, prevPosition.y);
       }
     }
+
+    this.hero.updateBodyFacingFromFocus();
   }
 
   getSnapshot(): SimulationSnapshot {
