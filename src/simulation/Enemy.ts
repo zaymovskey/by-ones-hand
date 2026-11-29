@@ -22,6 +22,8 @@ export class Enemy extends Actor {
   private routine: EnemyRoutine = 'pauseBeforeAttack';
   private pauseElapsed = 0;
   private sectorSlot = 0;
+  /** Удар этой атаки успешно парирован — урон не проходит, индикация зелёная. */
+  private parried = false;
 
   constructor() {
     // Старт справа, смотрит влево — навстречу герою.
@@ -37,6 +39,17 @@ export class Enemy extends Actor {
     this.sword.retargetActiveSlot(this.bodyFacing);
   }
 
+  /** ПКМ героя: успех только пока замах (индикация горит, выпада ещё не было). */
+  tryParry(): void {
+    if (this.attack.canBeParried()) {
+      this.parried = true;
+    }
+  }
+
+  isParried(): boolean {
+    return this.parried;
+  }
+
   /**
    * Паузы, смена слота, удар.
    * @returns true в шаг выпада — пора проверить попадание по герою.
@@ -47,6 +60,7 @@ export class Enemy extends Actor {
     if (this.routine === 'pauseBeforeAttack') {
       this.pauseElapsed += deltaSeconds;
       if (this.pauseElapsed >= ENEMY_AI_PAUSE_SECONDS) {
+        this.parried = false;
         this.attack.tryStart();
         this.routine = 'attacking';
         this.pauseElapsed = 0;
@@ -59,6 +73,7 @@ export class Enemy extends Actor {
       if (this.attack.isIdle()) {
         this.routine = 'pauseBeforeShift';
         this.pauseElapsed = 0;
+        this.parried = false;
       }
       return struck;
     }
@@ -82,6 +97,9 @@ export class Enemy extends Actor {
     readonly swordLength: number;
     readonly swordSectorSlot: number;
     readonly attacking: boolean;
+    readonly attackParried: boolean;
+    readonly health: number;
+    readonly maxHealth: number;
   } {
     return {
       x: this.x,
@@ -91,6 +109,10 @@ export class Enemy extends Actor {
       swordLength: this.sword.getLength(),
       swordSectorSlot: this.sword.getActiveSectorSlot(),
       attacking: this.attack.isAttacking(),
+      // Зелёная индикация до конца всей анимации удара.
+      attackParried: this.parried && this.attack.isAttacking(),
+      health: this.getHealth(),
+      maxHealth: this.getMaxHealth(),
     };
   }
 

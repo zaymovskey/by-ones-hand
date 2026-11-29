@@ -1,13 +1,15 @@
-import { obbIntersects } from "./collision";
-import { Enemy } from "./Enemy";
-import type { Focusable } from "./Focusable";
-import { Hero, type CursorCommand, type MoveCommand } from "./Hero";
+import { obbIntersects } from './collision';
+import { Enemy } from './Enemy';
+import type { Focusable } from './Focusable';
+import { ATTACK_DAMAGE } from './heroLayout';
+import { Hero, type CursorCommand, type MoveCommand } from './Hero';
 
-export type { CursorCommand, MoveCommand } from "./Hero";
-export type { Focusable } from "./Focusable";
+export type { CursorCommand, MoveCommand } from './Hero';
+export type { Focusable } from './Focusable';
 
 /** Публичная readonly-граница, которую потребляет слой представления. */
 export interface SimulationSnapshot {
+  readonly duelOver: boolean;
   readonly enemy: {
     readonly x: number;
     readonly y: number;
@@ -16,6 +18,9 @@ export interface SimulationSnapshot {
     readonly swordLength: number;
     readonly swordSectorSlot: number;
     readonly attacking: boolean;
+    readonly attackParried: boolean;
+    readonly health: number;
+    readonly maxHealth: number;
   };
   readonly hero: {
     readonly x: number;
@@ -25,6 +30,9 @@ export interface SimulationSnapshot {
     readonly swordLength: number;
     readonly swordSectorSlot: number;
     readonly attacking: boolean;
+    readonly attackParried: boolean;
+    readonly health: number;
+    readonly maxHealth: number;
   };
 }
 
@@ -39,6 +47,9 @@ export class Simulation {
    * Иначе кадр без fixed-step теряет атаку: следующий кадр пишет false поверх.
    */
   private attackQueued = false;
+  /** ПКМ: защёлжка до step, как у атаки. */
+  private parryQueued = false;
+  private duelOver = false;
 
   constructor() {
     // Пока смотрят друг на друга.
@@ -69,6 +80,12 @@ export class Simulation {
     }
   }
 
+  setParryCommand(parry: boolean): void {
+    if (parry) {
+      this.parryQueued = true;
+    }
+  }
+
   setMoveCommand(command: MoveCommand): void {
     this.move = command;
   }
@@ -79,6 +96,9 @@ export class Simulation {
 
   /** Актуальный курсор/корпус между шагами: цель для меча, без мгновенного поворота. */
   applyCursor(): void {
+    if (this.duelOver) {
+      return;
+    }
     this.hero.updateBodyFacingFromFocus();
     this.enemy.updateBodyFacingFromFocus();
     this.hero.aimSwordToward(this.cursor);
@@ -88,9 +108,13 @@ export class Simulation {
   step(deltaSeconds: number): void {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
       throw new RangeError(
-        "Simulation step must be a positive finite duration.",
+        'Simulation step must be a positive finite duration.',
       );
     }
+    if (this.duelOver) {
+      return;
+    }
+
     const prevPosition = this.hero.getPosition();
     this.hero.applyMovement(this.move, deltaSeconds);
     const movedPosition = this.hero.getPosition();
@@ -134,23 +158,51 @@ export class Simulation {
         this.hero.getDamageBox(),
         this.enemy.getHitBox(),
       );
-      console.log(hit ? 'враг получил урон' : 'герой промахнулся');
+      if (hit) {
+        this.enemy.takeDamage(ATTACK_DAMAGE);
+        console.log('враг получил урон');
+        this.checkDuelOver();
+      } else {
+        console.log('герой промахнулся');
+      }
     }
 
+    // Сначала шаг атаки врага (может только вспыхнуть индикация), потом парирование.
     const enemyStruck = this.enemy.update(deltaSeconds);
+    if (this.parryQueued) {
+      this.enemy.tryParry();
+      this.parryQueued = false;
+    }
     if (enemyStruck) {
-      const hit = obbIntersects(
-        this.enemy.getDamageBox(),
-        this.hero.getBodyBox(),
-      );
-      console.log(hit ? 'враг попал по герою' : 'враг промахнулся');
+      if (this.enemy.isParried()) {
+        console.log('удар парирован');
+      } else {
+        const hit = obbIntersects(
+          this.enemy.getDamageBox(),
+          this.hero.getBodyBox(),
+        );
+        if (hit) {
+          this.hero.takeDamage(ATTACK_DAMAGE);
+          console.log('враг попал по герою');
+          this.checkDuelOver();
+        } else {
+          console.log('враг промахнулся');
+        }
+      }
     }
   }
 
   getSnapshot(): SimulationSnapshot {
     return {
+      duelOver: this.duelOver,
       hero: this.hero.getSnapshot(),
       enemy: this.enemy.getSnapshot(),
     };
+  }
+
+  private checkDuelOver(): void {
+    if (this.hero.isDefeated() || this.enemy.isDefeated()) {
+      this.duelOver = true;
+    }
   }
 }

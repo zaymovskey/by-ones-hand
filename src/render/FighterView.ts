@@ -23,6 +23,11 @@ export interface FighterViewOptions {
   readonly showReach?: boolean;
 }
 
+const HEALTH_BAR_WIDTH = 88;
+const HEALTH_BAR_HEIGHT = 8;
+/** Над плечами, без поворота корпуса — полоска всегда горизонтальна. */
+const HEALTH_BAR_OFFSET_Y = -(BODY_SHOULDER_WIDTH / 2 + 18);
+
 /** Общая картинка бойца: корпус, клинок; сектор/reach — по флагам. */
 export class FighterView {
   private readonly root: Phaser.GameObjects.Container;
@@ -31,6 +36,8 @@ export class FighterView {
   private readonly blade: Phaser.GameObjects.Rectangle;
   /** Рамка вокруг корпуса: видна от старта удара до полного конца анимации. */
   private readonly attackCue: Phaser.GameObjects.Rectangle;
+  private readonly healthBg: Phaser.GameObjects.Rectangle;
+  private readonly healthFill: Phaser.GameObjects.Rectangle;
   private readonly showSector: boolean;
 
   constructor(
@@ -47,9 +54,25 @@ export class FighterView {
       BODY_DEPTH + 14,
       BODY_SHOULDER_WIDTH + 14,
     );
-    this.attackCue.setFillStyle(0xc4a574, 0.12);
-    this.attackCue.setStrokeStyle(3, 0xc4a574, 0.85);
+    this.setAttackCueStyle(false);
     this.attackCue.setVisible(false);
+
+    this.healthBg = scene.add.rectangle(
+      0,
+      0,
+      HEALTH_BAR_WIDTH,
+      HEALTH_BAR_HEIGHT,
+      0x1c1f22,
+    );
+    this.healthBg.setStrokeStyle(1, 0x4a5056, 0.9);
+    this.healthFill = scene.add.rectangle(
+      0,
+      0,
+      HEALTH_BAR_WIDTH,
+      HEALTH_BAR_HEIGHT,
+      0x7a4548,
+    );
+    this.healthFill.setOrigin(0, 0.5);
 
     const body = scene.add.rectangle(
       0,
@@ -125,6 +148,9 @@ export class FighterView {
     readonly swordLength: number;
     readonly swordSectorSlot: number;
     readonly attacking: boolean;
+    readonly attackParried: boolean;
+    readonly health: number;
+    readonly maxHealth: number;
   }): void {
     this.root.setPosition(fighter.x, fighter.y);
     this.root.setRotation(fighter.bodyFacing);
@@ -134,7 +160,36 @@ export class FighterView {
     if (this.showSector) {
       this.drawSectorHighlight(fighter.swordSectorSlot);
     }
+    this.setAttackCueStyle(fighter.attackParried);
     this.attackCue.setVisible(fighter.attacking);
+    this.layoutHealthBar(fighter.x, fighter.y, fighter.health, fighter.maxHealth);
+  }
+
+  private layoutHealthBar(
+    x: number,
+    y: number,
+    health: number,
+    maxHealth: number,
+  ): void {
+    const barY = y + HEALTH_BAR_OFFSET_Y;
+    this.healthBg.setPosition(x, barY);
+    const ratio =
+      maxHealth <= 0 ? 0 : Math.min(1, Math.max(0, health / maxHealth));
+    this.healthFill.setPosition(x - HEALTH_BAR_WIDTH / 2, barY);
+    this.healthFill.setDisplaySize(
+      Math.max(0, HEALTH_BAR_WIDTH * ratio),
+      HEALTH_BAR_HEIGHT,
+    );
+  }
+
+  private setAttackCueStyle(parried: boolean): void {
+    if (parried) {
+      this.attackCue.setFillStyle(0x3d6b4f, 0.18);
+      this.attackCue.setStrokeStyle(3, 0x6fbf88, 0.9);
+    } else {
+      this.attackCue.setFillStyle(0xc4a574, 0.12);
+      this.attackCue.setStrokeStyle(3, 0xc4a574, 0.85);
+    }
   }
 
   private layoutBlade(swordLength: number): void {

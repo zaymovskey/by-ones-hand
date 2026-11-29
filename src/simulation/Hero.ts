@@ -78,6 +78,9 @@ export class Hero extends Actor {
     readonly swordLength: number;
     readonly swordSectorSlot: number;
     readonly attacking: boolean;
+    readonly attackParried: boolean;
+    readonly health: number;
+    readonly maxHealth: number;
   } {
     return {
       x: this.x,
@@ -87,6 +90,9 @@ export class Hero extends Actor {
       swordLength: this.sword.getLength(),
       swordSectorSlot: this.sword.getActiveSectorSlot(),
       attacking: this.attack.isAttacking(),
+      attackParried: false,
+      health: this.getHealth(),
+      maxHealth: this.getMaxHealth(),
     };
   }
 

@@ -16,20 +16,30 @@ const MAX_FRAME_SECONDS = 0.1;
  * Кадр экрана бывает разной длины; мир крутим только порциями по STEP_SECONDS.
  */
 export class SimulationRunner {
-  private readonly simulation = new Simulation();
+  private simulation = new Simulation();
 
   /** Копилка непрокрученного времени (в секундах). */
   private accumulator = 0;
+  /** После кадра с duelOver на следующем апдейте поднимаем новую дуэль. */
+  private pendingReset = false;
 
   updateWorld(
     frameSeconds: number,
     move: MoveCommand = { x: 0, y: 0 },
     cursor: CursorCommand = { x: 0, y: 0 },
     attack: boolean = false,
+    parry: boolean = false,
   ): SimulationSnapshot {
+    if (this.pendingReset) {
+      this.simulation = new Simulation();
+      this.accumulator = 0;
+      this.pendingReset = false;
+    }
+
     this.simulation.setMoveCommand(move);
     this.simulation.setCursorCommand(cursor);
     this.simulation.setAttackCommand(attack);
+    this.simulation.setParryCommand(parry);
 
     this.accumulator += Math.min(Math.max(frameSeconds, 0), MAX_FRAME_SECONDS);
 
@@ -40,6 +50,11 @@ export class SimulationRunner {
 
     this.simulation.applyCursor();
 
-    return this.simulation.getSnapshot();
+    const snapshot = this.simulation.getSnapshot();
+    if (snapshot.duelOver) {
+      // location.reload в Electron режется will-navigate — сбрасываем симуляцию сами.
+      this.pendingReset = true;
+    }
+    return snapshot;
   }
 }

@@ -16,8 +16,8 @@ const game = new Phaser.Game({
   },
 
   scene: [
-    new StarterScene((seconds, move, cursor, attack) =>
-      runner.updateWorld(seconds, move, cursor, attack),
+    new StarterScene((seconds, move, cursor, attack, parry) =>
+      runner.updateWorld(seconds, move, cursor, attack, parry),
     ),
   ],
 });

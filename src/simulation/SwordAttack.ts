@@ -16,6 +16,8 @@ type AttackPhase = 'idle' | 'windup' | 'recovery';
 export class SwordAttack {
   private phase: AttackPhase = 'idle';
   private elapsed = 0;
+  /** Выпад этой атаки уже случился — парировать поздно. */
+  private strikeDelivered = false;
 
   constructor(private readonly sword: Sword) {}
 
@@ -28,12 +30,18 @@ export class SwordAttack {
     return this.phase !== 'idle';
   }
 
+  /** Парирование успевают до выпада, пока горит индикация замаха. */
+  canBeParried(): boolean {
+    return this.phase === 'windup' && !this.strikeDelivered;
+  }
+
   tryStart(): void {
     if (this.phase !== 'idle') {
       return;
     }
     this.phase = 'windup';
     this.elapsed = 0;
+    this.strikeDelivered = false;
   }
 
   /**
@@ -55,6 +63,7 @@ export class SwordAttack {
         this.sword.setLength(SWORD_DAMAGE_LENGTH);
         this.phase = 'recovery';
         this.elapsed = 0;
+        this.strikeDelivered = true;
         return true;
       }
       return false;

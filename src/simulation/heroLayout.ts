@@ -37,3 +37,7 @@ export const SWORD_SECTOR_HALF_ANGLE = Math.PI / 8;
  * Меньше — тяжелее / дольше догоняет курсор; больше — резче.
  */
 export const SWORD_TURN_SPEED = 2.5;
+
+/** Очки здоровья бойца и урон одного попадания. */
+export const FIGHTER_MAX_HEALTH = 3;
+export const ATTACK_DAMAGE = 1;
