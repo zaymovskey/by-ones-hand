@@ -1,11 +1,13 @@
-import type { Obb } from './collision';
+import type { Obb } from "./collision";
 import {
+  BODY_DEPTH,
   BODY_FRONT,
+  BODY_SHOULDER_WIDTH,
   SWORD_DAMAGE_LENGTH,
   SWORD_GAP,
   SWORD_SECTOR_HALF_ANGLE,
   SWORD_THICKNESS,
-} from './heroLayout';
+} from "./heroLayout";
 
 /** Намерение движения: оси примерно от -1 до 1. */
 export interface MoveCommand {
@@ -45,6 +47,16 @@ export class Hero {
     this.y += ny * this.speed * deltaSeconds;
   }
 
+  getBodyBox(): Obb {
+    return {
+      x: this.x,
+      y: this.y,
+      halfWidth: BODY_DEPTH / 2,
+      halfHeight: BODY_SHOULDER_WIDTH / 2,
+      angle: this.bodyFacing,
+    };
+  }
+
   /** Направить меч к курсору, но только внутри переднего сектора корпуса. */
   aimSwordToward(cursor: CursorCommand): void {
     const dx = cursor.x - this.x;
@@ -74,6 +86,15 @@ export class Hero {
       bodyFacing: this.bodyFacing,
       swordAngle: this.swordAngle,
     };
+  }
+
+  getPosition(): { x: number; y: number } {
+    return { x: this.x, y: this.y };
+  }
+
+  setPosition(x: number, y: number): void {
+    this.x = x;
+    this.y = y;
   }
 
   /** Красная зона урона — тот же повёрнутый прямоугольник, что на экране. */
