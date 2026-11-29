@@ -10,7 +10,7 @@ import {
 } from './heroLayout';
 import type { MoveCommand } from './Hero';
 import { Sword } from './Sword';
-import { SwordAttack } from './SwordAttack';
+import { SwordAttack, type AttackStepResult } from './SwordAttack';
 import { SWORD_SECTOR_SLOT_COUNT } from './swordSector';
 
 /**
@@ -74,7 +74,7 @@ export class Enemy extends Actor {
 
   /**
    * Кольцо дистанции: ближе ideal−slack → назад, дальше ideal+slack → вперёд.
-   * Во время выпада стоим — чтобы хитбокс не уезжал.
+   * Во время атаки WASD/AI нет — только выпад из SwordAttack.
    */
   decideMove(heroPosition: { readonly x: number; readonly y: number }): MoveCommand {
     if (this.routine === 'attacking') {
@@ -114,9 +114,9 @@ export class Enemy extends Actor {
 
   /**
    * Паузы, смена слота, удар.
-   * @returns true в шаг выпада — пора проверить попадание по герою.
+   * @returns struck + выпад за шаг (выпад >0 только в attacking).
    */
-  update(deltaSeconds: number): boolean {
+  update(deltaSeconds: number): AttackStepResult {
     this.sword.follow(deltaSeconds, this.bodyFacing);
 
     if (this.routine === 'pauseBeforeAttack') {
@@ -127,17 +127,17 @@ export class Enemy extends Actor {
         this.routine = 'attacking';
         this.pauseElapsed = 0;
       }
-      return false;
+      return { struck: false, lungeDistance: 0 };
     }
 
     if (this.routine === 'attacking') {
-      const struck = this.attack.update(deltaSeconds);
+      const step = this.attack.update(deltaSeconds);
       if (this.attack.isIdle()) {
         this.routine = 'pauseBeforeShift';
         this.pauseElapsed = 0;
         this.parried = false;
       }
-      return struck;
+      return step;
     }
 
     // pauseBeforeShift
@@ -148,7 +148,7 @@ export class Enemy extends Actor {
       this.routine = 'pauseBeforeAttack';
       this.pauseElapsed = 0;
     }
-    return false;
+    return { struck: false, lungeDistance: 0 };
   }
 
   getSnapshot(): {

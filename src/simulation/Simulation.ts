@@ -115,11 +115,13 @@ export class Simulation {
       return;
     }
 
+    // Во время своей атаки шаги WASD выключены — только выпад вперёд.
+    const heroMove = this.hero.isAttacking() ? { x: 0, y: 0 } : this.move;
     this.moveActorWithSlide(
       this.hero,
       () => this.hero.getBodyBox(),
       () => this.enemy.getHitBox(),
-      this.move,
+      heroMove,
       deltaSeconds,
     );
 
@@ -140,8 +142,14 @@ export class Simulation {
       this.attackQueued = false;
     }
 
-    const heroStruck = this.hero.updateAttack(deltaSeconds);
-    if (heroStruck) {
+    const heroAttack = this.hero.updateAttack(deltaSeconds);
+    this.applyLungeWithSlide(
+      this.hero,
+      () => this.hero.getBodyBox(),
+      () => this.enemy.getHitBox(),
+      heroAttack.lungeDistance,
+    );
+    if (heroAttack.struck) {
       const hit = obbIntersects(
         this.hero.getDamageBox(),
         this.enemy.getHitBox(),
@@ -156,14 +164,20 @@ export class Simulation {
     }
 
     // Атака врага, затем парирование — до follow, чтобы отбив начался в этом же шаге.
-    const enemyStruck = this.enemy.update(deltaSeconds);
+    const enemyAttack = this.enemy.update(deltaSeconds);
+    this.applyLungeWithSlide(
+      this.enemy,
+      () => this.enemy.getBodyBox(),
+      () => this.hero.getBodyBox(),
+      enemyAttack.lungeDistance,
+    );
     if (this.parryQueued) {
       if (this.enemy.tryParry()) {
         this.hero.beginParryGuardTowardWorldAngle(this.enemy.getSwordAngle());
       }
       this.parryQueued = false;
     }
-    if (enemyStruck) {
+    if (enemyAttack.struck) {
       if (this.enemy.isParried()) {
         console.log('удар парирован');
       } else {
@@ -218,16 +232,60 @@ export class Simulation {
     const prev = actor.getPosition();
     actor.applyMovement(move, deltaSeconds);
     const moved = actor.getPosition();
-    const dx = moved.x - prev.x;
-    const dy = moved.y - prev.y;
+    actor.setPosition(prev.x, prev.y);
+    this.slideByOffset(
+      actor,
+      getMoverBox,
+      getObstacleBox,
+      moved.x - prev.x,
+      moved.y - prev.y,
+    );
+  }
+
+  /** Выпад атаки вдоль корпуса, с тем же скольжением по препятствию. */
+  private applyLungeWithSlide(
+    actor: {
+      getPosition(): { x: number; y: number };
+      setPosition(x: number, y: number): void;
+      applyForwardOffset(distance: number): void;
+    },
+    getMoverBox: () => ReturnType<Hero['getBodyBox']>,
+    getObstacleBox: () => ReturnType<Hero['getBodyBox']>,
+    lungeDistance: number,
+  ): void {
+    if (lungeDistance === 0) {
+      return;
+    }
+    const prev = actor.getPosition();
+    actor.applyForwardOffset(lungeDistance);
+    const moved = actor.getPosition();
+    actor.setPosition(prev.x, prev.y);
+    this.slideByOffset(
+      actor,
+      getMoverBox,
+      getObstacleBox,
+      moved.x - prev.x,
+      moved.y - prev.y,
+    );
+  }
+
+  private slideByOffset(
+    actor: {
+      getPosition(): { x: number; y: number };
+      setPosition(x: number, y: number): void;
+    },
+    getMoverBox: () => ReturnType<Hero['getBodyBox']>,
+    getObstacleBox: () => ReturnType<Hero['getBodyBox']>,
+    dx: number,
+    dy: number,
+  ): void {
+    const prev = actor.getPosition();
 
     if (dx !== 0) {
       actor.setPosition(prev.x + dx, prev.y);
       if (obbIntersects(getMoverBox(), getObstacleBox())) {
         actor.setPosition(prev.x, prev.y);
       }
-    } else {
-      actor.setPosition(prev.x, prev.y);
     }
 
     const afterX = actor.getPosition();

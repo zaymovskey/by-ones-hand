@@ -30,16 +30,26 @@ export const SWORD_LATERAL_OFFSET = 7;
 export const SWORD_WINDUP_LENGTH = SWORD_LENGTH * 0.28;
 /** Длительности фаз атаки (секунды симуляции). Общие для героя и врага. */
 export const ATTACK_WINDUP_SECONDS = 0.45;
+/** Короткая активная фаза: клинок вытянут, корпус подаётся вперёд. */
+export const ATTACK_STRIKE_SECONDS = 0.14;
 export const ATTACK_RECOVERY_SECONDS = 0.55;
+/**
+ * На сколько корпус подаётся вперёд за фазу удара (вдоль bodyFacing).
+ * В замахе и recovery смещения нет.
+ */
+export const ATTACK_LUNGE_DISTANCE = 52;
 
 /** Пауза AI врага между ударом и сменой слота / между сменой и ударом. */
 export const ENEMY_AI_PAUSE_SECONDS = 2;
 /** Скорость врага (чуть медленнее героя ~200). */
 export const ENEMY_MOVE_SPEED = 155;
-/** Желаемая дистанция центр–центр до героя. */
-export const ENEMY_IDEAL_RANGE = 210;
+/**
+ * Дистанция центр–центр. Берём с запасом под боковой угол слота,
+ * иначе с дальней стойки боковые удары проходят мимо корпуса.
+ */
+export const ENEMY_IDEAL_RANGE = 185;
 /** Мёртвая зона вокруг ideal — чтобы не дёргаться на границе. */
-export const ENEMY_RANGE_SLACK = 30;
+export const ENEMY_RANGE_SLACK = 22;
 
 /** От центра тела до кончика красной зоны — радиус сектора досягаемости. */
 export const SWORD_REACH_RADIUS = BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH;

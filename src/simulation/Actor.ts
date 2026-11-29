@@ -69,6 +69,15 @@ export abstract class Actor implements Focusable {
     this.y = y;
   }
 
+  /** Сдвиг вдоль взгляда корпуса (выпад при ударе). */
+  applyForwardOffset(distance: number): void {
+    if (distance === 0) {
+      return;
+    }
+    this.x += Math.cos(this.bodyFacing) * distance;
+    this.y += Math.sin(this.bodyFacing) * distance;
+  }
+
   getHealth(): number {
     return this.health;
   }

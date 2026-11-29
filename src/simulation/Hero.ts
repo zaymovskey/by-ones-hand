@@ -8,7 +8,7 @@ import {
   PARRY_TURN_SPEED,
 } from "./heroLayout";
 import { Sword } from "./Sword";
-import { SwordAttack } from "./SwordAttack";
+import { SwordAttack, type AttackStepResult } from "./SwordAttack";
 import { relativeAngleToSectorSlot } from "./swordSector";
 
 /** Намерение движения: оси примерно от -1 до 1. */
@@ -62,8 +62,12 @@ export class Hero extends Actor {
     this.attack.tryStart();
   }
 
-  /** @returns true в шаг выпада — пора считать попадание. */
-  updateAttack(deltaSeconds: number): boolean {
+  isAttacking(): boolean {
+    return this.attack.isAttacking();
+  }
+
+  /** Выпад и флаг удара за этот шаг. */
+  updateAttack(deltaSeconds: number): AttackStepResult {
     return this.attack.update(deltaSeconds);
   }
 
