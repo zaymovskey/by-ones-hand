@@ -62,11 +62,11 @@ export class Simulation {
     this.cursor = command;
   }
 
-  /** Обновить угол меча по курсору (с ограничением сектора). */
+  /** Актуальный курсор/корпус между шагами: цель для меча, без мгновенного поворота. */
   applyCursor(): void {
-    // Фокус корпуса каждый кадр: сектор меча всегда относительно актуального взгляда.
     this.hero.updateBodyFacingFromFocus();
     this.hero.aimSwordToward(this.cursor);
+    this.hero.clampSwordToSector();
   }
 
   step(deltaSeconds: number): void {
@@ -101,6 +101,9 @@ export class Simulation {
     }
 
     this.hero.updateBodyFacingFromFocus();
+    // Сначала меч догоняет курсор (тяжесть), потом фазы атаки / хит по уже актуальному углу.
+    this.hero.aimSwordToward(this.cursor);
+    this.hero.updateSwordFollow(deltaSeconds);
 
     // Клик — только старт замаха; попадание считается в момент выпада.
     if (this.attackQueued) {

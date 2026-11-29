@@ -11,6 +11,7 @@ import {
   SWORD_LENGTH,
   SWORD_SECTOR_HALF_ANGLE,
   SWORD_THICKNESS,
+  SWORD_TURN_SPEED,
   SWORD_WINDUP_LENGTH,
 } from './heroLayout';
 
@@ -36,6 +37,8 @@ export class Hero {
   private bodyFacing = 0;
   /** Абсолютный угол меча в мире (радианы). */
   private swordAngle = 0;
+  /** Куда меч хочет смотреть (курсор в секторе); сам угол догоняет это. */
+  private desiredSwordAngle = 0;
   /** Текущая длина клинка (анимация атаки меняет её). */
   private swordLength = SWORD_LENGTH;
   /** Под новый масштаб тела (~2–3 диаметра корпуса в секунду). */
@@ -149,7 +152,7 @@ export class Hero {
     return false;
   }
 
-  /** Направить меч к курсору, но только внутри переднего сектора корпуса. */
+  /** Запомнить желаемый угол по курсору (в пределах сектора). Меч сам не телепортируется. */
   aimSwordToward(cursor: CursorCommand): void {
     const dx = cursor.x - this.x;
     const dy = cursor.y - this.y;
@@ -160,6 +163,31 @@ export class Hero {
     const desired = Math.atan2(dy, dx);
     const relative = clampAngle(
       wrapAngle(desired - this.bodyFacing),
+      -SWORD_SECTOR_HALF_ANGLE,
+      SWORD_SECTOR_HALF_ANGLE,
+    );
+    this.desiredSwordAngle = this.bodyFacing + relative;
+  }
+
+  /**
+   * Меч с «тяжестью»: догоняет desired с ограниченной угловой скоростью.
+   * После поворота — зажать в сектор (корпус мог повернуться сильнее).
+   */
+  updateSwordFollow(deltaSeconds: number): void {
+    const delta = wrapAngle(this.desiredSwordAngle - this.swordAngle);
+    const maxStep = SWORD_TURN_SPEED * deltaSeconds;
+    if (Math.abs(delta) <= maxStep) {
+      this.swordAngle = this.desiredSwordAngle;
+    } else {
+      this.swordAngle += Math.sign(delta) * maxStep;
+    }
+    this.clampSwordToSector();
+  }
+
+  /** Не дать клинку выехать за сектор, если корпус повернулся. */
+  clampSwordToSector(): void {
+    const relative = clampAngle(
+      wrapAngle(this.swordAngle - this.bodyFacing),
       -SWORD_SECTOR_HALF_ANGLE,
       SWORD_SECTOR_HALF_ANGLE,
     );

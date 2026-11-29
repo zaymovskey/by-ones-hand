@@ -26,5 +26,11 @@ export const ATTACK_RECOVERY_SECONDS = 0.25;
 /** От центра тела до кончика красной зоны — радиус сектора досягаемости. */
 export const SWORD_REACH_RADIUS = BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH;
 
-/** Полсектора: меч в пределах ±30° от направления корпуса. */
+/** Полсектора: меч в пределах ±36° от направления корпуса. */
 export const SWORD_SECTOR_HALF_ANGLE = Math.PI / 5;
+
+/**
+ * Макс. скорость поворота меча (рад/с).
+ * Меньше — тяжелее / дольше догоняет курсор; больше — резче.
+ */
+export const SWORD_TURN_SPEED = 2.5;
