@@ -20,6 +20,12 @@ export const SWORD_LENGTH = 112;
 export const SWORD_DAMAGE_EXTRA = 58;
 export const SWORD_DAMAGE_LENGTH = SWORD_LENGTH + SWORD_DAMAGE_EXTRA;
 export const SWORD_THICKNESS = 10;
+/** Рукоять в зазоре до клинка (только рендер). */
+export const SWORD_HILT_LENGTH = SWORD_GAP - 6;
+export const SWORD_HILT_THICKNESS = 9;
+/** Гарда у начала клинка: коротко вдоль лезвия, шире поперёк. */
+export const SWORD_GUARD_ALONG = 7;
+export const SWORD_GUARD_SPAN = 26;
 /**
  * Сдвиг клинка вбок (локальный +Y меча).
  * У бойцов лицом к лицу мечи расходятся по разные стороны и не сливаются в одну линию.
@@ -44,10 +50,10 @@ export const ENEMY_AI_PAUSE_SECONDS = 2;
 /** Скорость врага (чуть медленнее героя ~200). */
 export const ENEMY_MOVE_SPEED = 155;
 /**
- * Дистанция центр–центр. Берём с запасом под боковой угол слота,
- * иначе с дальней стойки боковые удары проходят мимо корпуса.
+ * Дистанция центр–центр. Дальше стойки — выпад на ударе сам добирает.
+ * Запас под боковой слот остаётся за счёт ATTACK_LUNGE_DISTANCE.
  */
-export const ENEMY_IDEAL_RANGE = 185;
+export const ENEMY_IDEAL_RANGE = 235;
 /** Мёртвая зона вокруг ideal — чтобы не дёргаться на границе. */
 export const ENEMY_RANGE_SLACK = 22;
 
@@ -79,7 +85,14 @@ export const SHOULDER_FORWARD = BODY_FRONT * 0.35;
 export const SHOULDER_SIDE = BODY_SHOULDER_WIDTH * 0.34;
 /**
  * Два хвата на клинке (локальный +X меча).
- * Левая рука — ближе к телу, правая — чуть дальше по лезвию.
+ * Левая — ближе к телу, правая — дальше по лезвию.
+ * Chamber / rest / extended — руки едут вместе с длиной клинка в атаке.
  */
 export const SWORD_GRIP_REAR = BODY_FRONT + SWORD_GAP + 6;
 export const SWORD_GRIP_FRONT = BODY_FRONT + SWORD_GAP + 22;
+/** Замах: кисти у груди, меч «собран». */
+export const SWORD_GRIP_REAR_CHAMBER = BODY_FRONT + 4;
+export const SWORD_GRIP_FRONT_CHAMBER = BODY_FRONT + 18;
+/** Выпад: кисти вынесены вперёд по клинку. */
+export const SWORD_GRIP_REAR_EXTENDED = BODY_FRONT + SWORD_GAP + 20;
+export const SWORD_GRIP_FRONT_EXTENDED = BODY_FRONT + SWORD_GAP + 48;

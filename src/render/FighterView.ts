@@ -9,6 +9,10 @@ import {
   HEAD_RADIUS,
   SWORD_DAMAGE_LENGTH,
   SWORD_GAP,
+  SWORD_GUARD_ALONG,
+  SWORD_GUARD_SPAN,
+  SWORD_HILT_LENGTH,
+  SWORD_HILT_THICKNESS,
   SWORD_LATERAL_OFFSET,
   SWORD_LENGTH,
   SWORD_REACH_RADIUS,
@@ -59,6 +63,8 @@ export class FighterView {
   private readonly swordRoot: Phaser.GameObjects.Container;
   private readonly sectorHighlight: Phaser.GameObjects.Graphics | null;
   private readonly blade: Phaser.GameObjects.Rectangle;
+  private readonly hilt: Phaser.GameObjects.Rectangle;
+  private readonly guard: Phaser.GameObjects.Rectangle;
   private readonly damageReach: Phaser.GameObjects.Rectangle;
   /** Рамка вокруг корпуса: видна от старта удара до полного конца анимации. */
   private readonly attackCue: Phaser.GameObjects.Rectangle;
@@ -172,8 +178,28 @@ export class FighterView {
     this.damageReach.setVisible(showReach);
 
     this.blade = scene.add.rectangle(0, 0, SWORD_LENGTH, SWORD_THICKNESS, 0x9a9ea3);
+    // Рукоять и гарда — декор; длина клинка на замахе их не сжимает.
+    this.hilt = scene.add.rectangle(
+      0,
+      0,
+      SWORD_HILT_LENGTH,
+      SWORD_HILT_THICKNESS,
+      0x5c4536,
+    );
+    this.guard = scene.add.rectangle(
+      0,
+      0,
+      SWORD_GUARD_ALONG,
+      SWORD_GUARD_SPAN,
+      0x6e7278,
+    );
 
-    this.swordRoot = scene.add.container(0, 0, [this.damageReach, this.blade]);
+    this.swordRoot = scene.add.container(0, 0, [
+      this.damageReach,
+      this.blade,
+      this.hilt,
+      this.guard,
+    ]);
     rootChildren.push(
       this.attackCue,
       body,
@@ -185,7 +211,7 @@ export class FighterView {
     this.root = scene.add.container(0, 0, rootChildren);
 
     this.layoutBlade(SWORD_LENGTH);
-    this.layoutArms(0);
+    this.layoutArms(0, SWORD_LENGTH);
   }
 
   sync(fighter: {
@@ -205,7 +231,7 @@ export class FighterView {
     const relativeSwordAngle = wrapAngle(fighter.swordAngle - fighter.bodyFacing);
     this.swordRoot.setRotation(relativeSwordAngle);
     this.layoutBlade(fighter.swordLength);
-    this.layoutArms(relativeSwordAngle);
+    this.layoutArms(relativeSwordAngle, fighter.swordLength);
     if (this.showSector) {
       this.drawSectorHighlight(fighter.swordSectorSlot);
     }
@@ -214,8 +240,8 @@ export class FighterView {
     this.layoutHealthBar(fighter.x, fighter.y, fighter.health, fighter.maxHealth);
   }
 
-  private layoutArms(relativeSwordAngle: number): void {
-    const arms = solveTwoHandedSwordArms(relativeSwordAngle);
+  private layoutArms(relativeSwordAngle: number, swordLength: number): void {
+    const arms = solveTwoHandedSwordArms(relativeSwordAngle, swordLength);
     this.leftArm.sync(arms.left);
     this.rightArm.sync(arms.right);
   }
@@ -248,13 +274,20 @@ export class FighterView {
   }
 
   private layoutBlade(swordLength: number): void {
+    const bladeStart = BODY_FRONT + SWORD_GAP;
     this.blade.setSize(swordLength, SWORD_THICKNESS);
     this.blade.setPosition(
-      BODY_FRONT + SWORD_GAP + swordLength / 2,
+      bladeStart + swordLength / 2,
       SWORD_LATERAL_OFFSET,
     );
+    // Рукоять в зазоре до клинка; гарда на стыке.
+    this.hilt.setPosition(
+      bladeStart - SWORD_HILT_LENGTH / 2,
+      SWORD_LATERAL_OFFSET,
+    );
+    this.guard.setPosition(bladeStart, SWORD_LATERAL_OFFSET);
     this.damageReach.setPosition(
-      BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
+      bladeStart + SWORD_DAMAGE_LENGTH / 2,
       SWORD_LATERAL_OFFSET,
     );
   }
