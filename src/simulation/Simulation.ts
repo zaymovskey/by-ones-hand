@@ -115,30 +115,21 @@ export class Simulation {
       return;
     }
 
-    const prevPosition = this.hero.getPosition();
-    this.hero.applyMovement(this.move, deltaSeconds);
-    const movedPosition = this.hero.getPosition();
+    this.moveActorWithSlide(
+      this.hero,
+      () => this.hero.getBodyBox(),
+      () => this.enemy.getHitBox(),
+      this.move,
+      deltaSeconds,
+    );
 
-    const dx = movedPosition.x - prevPosition.x;
-    const dy = movedPosition.y - prevPosition.y;
-
-    // Скользим вдоль препятствия: проверяем оси отдельно, а не откатываем весь шаг.
-    if (dx !== 0) {
-      this.hero.setPosition(prevPosition.x + dx, prevPosition.y);
-      if (obbIntersects(this.hero.getBodyBox(), this.enemy.getHitBox())) {
-        this.hero.setPosition(prevPosition.x, prevPosition.y);
-      }
-    } else {
-      this.hero.setPosition(prevPosition.x, prevPosition.y);
-    }
-
-    const afterX = this.hero.getPosition();
-    if (dy !== 0) {
-      this.hero.setPosition(afterX.x, prevPosition.y + dy);
-      if (obbIntersects(this.hero.getBodyBox(), this.enemy.getHitBox())) {
-        this.hero.setPosition(afterX.x, prevPosition.y);
-      }
-    }
+    this.moveActorWithSlide(
+      this.enemy,
+      () => this.enemy.getBodyBox(),
+      () => this.hero.getBodyBox(),
+      this.enemy.decideMove(this.hero.getPosition()),
+      deltaSeconds,
+    );
 
     this.hero.updateBodyFacingFromFocus();
     this.enemy.updateBodyFacingFromFocus();
@@ -206,6 +197,45 @@ export class Simulation {
   private checkDuelOver(): void {
     if (this.hero.isDefeated() || this.enemy.isDefeated()) {
       this.duelOver = true;
+    }
+  }
+
+  /**
+   * Движение + скольжение по осям, если упёрлись в чужой хитбокс.
+   * Одинаково для героя и врага.
+   */
+  private moveActorWithSlide(
+    actor: {
+      getPosition(): { x: number; y: number };
+      setPosition(x: number, y: number): void;
+      applyMovement(move: MoveCommand, deltaSeconds: number): void;
+    },
+    getMoverBox: () => ReturnType<Hero['getBodyBox']>,
+    getObstacleBox: () => ReturnType<Hero['getBodyBox']>,
+    move: MoveCommand,
+    deltaSeconds: number,
+  ): void {
+    const prev = actor.getPosition();
+    actor.applyMovement(move, deltaSeconds);
+    const moved = actor.getPosition();
+    const dx = moved.x - prev.x;
+    const dy = moved.y - prev.y;
+
+    if (dx !== 0) {
+      actor.setPosition(prev.x + dx, prev.y);
+      if (obbIntersects(getMoverBox(), getObstacleBox())) {
+        actor.setPosition(prev.x, prev.y);
+      }
+    } else {
+      actor.setPosition(prev.x, prev.y);
+    }
+
+    const afterX = actor.getPosition();
+    if (dy !== 0) {
+      actor.setPosition(afterX.x, prev.y + dy);
+      if (obbIntersects(getMoverBox(), getObstacleBox())) {
+        actor.setPosition(afterX.x, prev.y);
+      }
     }
   }
 }

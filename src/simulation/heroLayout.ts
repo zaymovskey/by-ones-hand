@@ -34,6 +34,12 @@ export const ATTACK_RECOVERY_SECONDS = 0.55;
 
 /** Пауза AI врага между ударом и сменой слота / между сменой и ударом. */
 export const ENEMY_AI_PAUSE_SECONDS = 2;
+/** Скорость врага (чуть медленнее героя ~200). */
+export const ENEMY_MOVE_SPEED = 155;
+/** Желаемая дистанция центр–центр до героя. */
+export const ENEMY_IDEAL_RANGE = 210;
+/** Мёртвая зона вокруг ideal — чтобы не дёргаться на границе. */
+export const ENEMY_RANGE_SLACK = 30;
 
 /** От центра тела до кончика красной зоны — радиус сектора досягаемости. */
 export const SWORD_REACH_RADIUS = BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH;

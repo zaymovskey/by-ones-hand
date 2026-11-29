@@ -4,21 +4,26 @@ import {
   BODY_DEPTH,
   BODY_SHOULDER_WIDTH,
   ENEMY_AI_PAUSE_SECONDS,
+  ENEMY_IDEAL_RANGE,
+  ENEMY_MOVE_SPEED,
+  ENEMY_RANGE_SLACK,
 } from './heroLayout';
+import type { MoveCommand } from './Hero';
 import { Sword } from './Sword';
 import { SwordAttack } from './SwordAttack';
 import { SWORD_SECTOR_SLOT_COUNT } from './swordSector';
 
 /**
- * Цикл AI: пауза → удар → пауза → соседний слот → пауза → удар → …
- * Меч доезжает в слот с той же тяжестью, что у героя.
+ * Цикл атаки: пауза → удар → пауза → соседний слот → …
+ * Плюс движение: держать кольцо дистанции до героя.
  */
 type EnemyRoutine = 'pauseBeforeAttack' | 'attacking' | 'pauseBeforeShift';
 
-/** Статичный враг: фокус на герое, автоатаки по кругу слотов. */
+/** Враг: фокус на герое, автоатаки по слотам, преследование с дистанцией. */
 export class Enemy extends Actor {
   private readonly sword: Sword;
   private readonly attack: SwordAttack;
+  private readonly speed = ENEMY_MOVE_SPEED;
   private routine: EnemyRoutine = 'pauseBeforeAttack';
   private pauseElapsed = 0;
   private sectorSlot = 0;
@@ -61,6 +66,50 @@ export class Enemy extends Actor {
 
   getSwordAngle(): number {
     return this.sword.getAngle();
+  }
+
+  getBodyBox(): Obb {
+    return this.getHitBox();
+  }
+
+  /**
+   * Кольцо дистанции: ближе ideal−slack → назад, дальше ideal+slack → вперёд.
+   * Во время выпада стоим — чтобы хитбокс не уезжал.
+   */
+  decideMove(heroPosition: { readonly x: number; readonly y: number }): MoveCommand {
+    if (this.routine === 'attacking') {
+      return { x: 0, y: 0 };
+    }
+
+    const dx = heroPosition.x - this.x;
+    const dy = heroPosition.y - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1e-6) {
+      return { x: 0, y: 0 };
+    }
+
+    const nx = dx / dist;
+    const ny = dy / dist;
+
+    if (dist > ENEMY_IDEAL_RANGE + ENEMY_RANGE_SLACK) {
+      return { x: nx, y: ny };
+    }
+    if (dist < ENEMY_IDEAL_RANGE - ENEMY_RANGE_SLACK) {
+      return { x: -nx, y: -ny };
+    }
+    return { x: 0, y: 0 };
+  }
+
+  applyMovement(move: MoveCommand, deltaSeconds: number): void {
+    const length = Math.hypot(move.x, move.y);
+    if (length === 0) {
+      return;
+    }
+
+    const nx = move.x / length;
+    const ny = move.y / length;
+    this.x += nx * this.speed * deltaSeconds;
+    this.y += ny * this.speed * deltaSeconds;
   }
 
   /**
