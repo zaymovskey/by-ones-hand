@@ -126,13 +126,22 @@ export class Simulation {
       this.attackQueued = false;
     }
 
-    const struck = this.hero.updateAttack(deltaSeconds);
-    if (struck) {
+    const heroStruck = this.hero.updateAttack(deltaSeconds);
+    if (heroStruck) {
       const hit = obbIntersects(
         this.hero.getDamageBox(),
         this.enemy.getHitBox(),
       );
-      console.log(hit ? "враг получил урон" : "герой промахнулся");
+      console.log(hit ? 'враг получил урон' : 'герой промахнулся');
+    }
+
+    const enemyStruck = this.enemy.update(deltaSeconds);
+    if (enemyStruck) {
+      const hit = obbIntersects(
+        this.enemy.getDamageBox(),
+        this.hero.getBodyBox(),
+      );
+      console.log(hit ? 'враг попал по герою' : 'враг промахнулся');
     }
   }
 

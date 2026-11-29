@@ -1,15 +1,8 @@
 import { Actor } from './Actor';
 import type { Obb } from './collision';
-import {
-  ATTACK_RECOVERY_SECONDS,
-  ATTACK_WINDUP_SECONDS,
-  BODY_DEPTH,
-  BODY_SHOULDER_WIDTH,
-  SWORD_DAMAGE_LENGTH,
-  SWORD_LENGTH,
-  SWORD_WINDUP_LENGTH,
-} from './heroLayout';
+import { BODY_DEPTH, BODY_SHOULDER_WIDTH } from './heroLayout';
 import { Sword } from './Sword';
+import { SwordAttack } from './SwordAttack';
 
 /** Намерение движения: оси примерно от -1 до 1. */
 export interface MoveCommand {
@@ -23,17 +16,12 @@ export interface CursorCommand {
   readonly y: number;
 }
 
-type AttackPhase = 'idle' | 'windup' | 'recovery';
-
 /** Главный герой: движение и управление мечом. Позиция/фокус — Actor. */
 export class Hero extends Actor {
   private readonly sword = new Sword(0);
+  private readonly attack = new SwordAttack(this.sword);
   /** Под новый масштаб тела (~2–3 диаметра корпуса в секунду). */
   private readonly speed = 200;
-
-  private attackPhase: AttackPhase = 'idle';
-  /** Сколько секунд уже длится текущая фаза атаки. */
-  private attackPhaseElapsed = 0;
 
   constructor() {
     super(-200, 0, 0);
@@ -61,50 +49,13 @@ export class Hero extends Actor {
     };
   }
 
-  /** Начать замах, если сейчас не в атаке. */
   tryStartAttack(): void {
-    if (this.attackPhase !== 'idle') {
-      return;
-    }
-    this.attackPhase = 'windup';
-    this.attackPhaseElapsed = 0;
+    this.attack.tryStart();
   }
 
-  /**
-   * Крутить фазы атаки на фиксированном шаге.
-   * @returns true в тот шаг, когда длина впервые достигла ударной — пора считать попадание.
-   */
+  /** @returns true в шаг выпада — пора считать попадание. */
   updateAttack(deltaSeconds: number): boolean {
-    if (this.attackPhase === 'idle') {
-      return false;
-    }
-
-    this.attackPhaseElapsed += deltaSeconds;
-
-    if (this.attackPhase === 'windup') {
-      const t = Math.min(1, this.attackPhaseElapsed / ATTACK_WINDUP_SECONDS);
-      this.sword.setLength(
-        lerp(SWORD_LENGTH, SWORD_WINDUP_LENGTH, easeInOutCubic(t)),
-      );
-      if (t >= 1) {
-        this.sword.setLength(SWORD_DAMAGE_LENGTH);
-        this.attackPhase = 'recovery';
-        this.attackPhaseElapsed = 0;
-        return true;
-      }
-      return false;
-    }
-
-    const t = Math.min(1, this.attackPhaseElapsed / ATTACK_RECOVERY_SECONDS);
-    this.sword.setLength(
-      lerp(SWORD_DAMAGE_LENGTH, SWORD_LENGTH, easeInOutCubic(t)),
-    );
-    if (t >= 1) {
-      this.attackPhase = 'idle';
-      this.attackPhaseElapsed = 0;
-      this.sword.setLength(SWORD_LENGTH);
-    }
-    return false;
+    return this.attack.update(deltaSeconds);
   }
 
   aimSwordToward(cursor: CursorCommand): void {
@@ -140,12 +91,4 @@ export class Hero extends Actor {
   getDamageBox(): Obb {
     return this.sword.getDamageBox(this.x, this.y);
   }
-}
-
-function lerp(from: number, to: number, t: number): number {
-  return from + (to - from) * t;
-}
-
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }

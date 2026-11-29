@@ -63,12 +63,13 @@ export class FighterView {
 
     this.sectorHighlight = scene.add.graphics();
 
+    // Приглушённый тёмно-бордовый маркер досягаемости — не кислотный UI-красный.
     const damageReach = scene.add.rectangle(
       BODY_FRONT + SWORD_GAP + SWORD_DAMAGE_LENGTH / 2,
       0,
       SWORD_DAMAGE_LENGTH,
       SWORD_THICKNESS,
-      0xff0000,
+      0x5a3034,
     );
     this.blade = scene.add.rectangle(0, 0, SWORD_LENGTH, SWORD_THICKNESS, 0x9a9ea3);
 

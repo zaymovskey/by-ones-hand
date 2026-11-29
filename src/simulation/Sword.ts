@@ -12,6 +12,7 @@ import {
 import {
   relativeAngleToSectorSlot,
   sectorSlotRestRelative,
+  SWORD_SECTOR_SLOT_COUNT,
 } from './swordSector';
 
 /**
@@ -48,11 +49,27 @@ export class Sword {
     this.length = length;
   }
 
-  /** Жёстко выставить клинок в центральный слот (пока так у врага). */
-  alignForward(bodyFacing: number): void {
-    this.activeSectorSlot = 1;
-    this.desiredAngle = bodyFacing + sectorSlotRestRelative(1);
-    this.angle = this.desiredAngle;
+  /** Выбрать слот; клинок догонит через follow (если snap — сразу в упор). */
+  setSectorSlot(
+    slotIndex: number,
+    bodyFacing: number,
+    options: { readonly snap?: boolean } = {},
+  ): void {
+    const index = Math.min(
+      SWORD_SECTOR_SLOT_COUNT - 1,
+      Math.max(0, Math.trunc(slotIndex)),
+    );
+    this.activeSectorSlot = index;
+    this.desiredAngle = bodyFacing + sectorSlotRestRelative(index);
+    if (options.snap) {
+      this.angle = this.desiredAngle;
+    }
+  }
+
+  /** Корпус повернулся — обновить упор того же слота, не сбрасывая текущий угол. */
+  retargetActiveSlot(bodyFacing: number): void {
+    this.desiredAngle =
+      bodyFacing + sectorSlotRestRelative(this.activeSectorSlot);
   }
 
   /**
