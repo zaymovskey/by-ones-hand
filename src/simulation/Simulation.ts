@@ -15,6 +15,7 @@ export interface SimulationSnapshot {
     readonly swordAngle: number;
     readonly swordLength: number;
     readonly swordSectorSlot: number;
+    readonly attacking: boolean;
   };
   readonly hero: {
     readonly x: number;
@@ -23,6 +24,7 @@ export interface SimulationSnapshot {
     readonly swordAngle: number;
     readonly swordLength: number;
     readonly swordSectorSlot: number;
+    readonly attacking: boolean;
   };
 }
 

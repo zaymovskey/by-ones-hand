@@ -23,6 +23,11 @@ export class SwordAttack {
     return this.phase === 'idle';
   }
 
+  /** true от старта замаха до полного конца recovery. */
+  isAttacking(): boolean {
+    return this.phase !== 'idle';
+  }
+
   tryStart(): void {
     if (this.phase !== 'idle') {
       return;

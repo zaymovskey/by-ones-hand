@@ -15,14 +15,42 @@ import {
   SWORD_SECTOR_SLOT_COUNT,
 } from '../simulation/swordSector';
 
-/** Общая картинка бойца: корпус, сектор, клинок. Только чтение снимка. */
+/** Какие debug/assist-оверлеи рисовать у бойца. */
+export interface FighterViewOptions {
+  /** Сектор и подсветка слота. */
+  readonly showSector?: boolean;
+  /** Полоска досягаемости удара. */
+  readonly showReach?: boolean;
+}
+
+/** Общая картинка бойца: корпус, клинок; сектор/reach — по флагам. */
 export class FighterView {
   private readonly root: Phaser.GameObjects.Container;
   private readonly swordRoot: Phaser.GameObjects.Container;
-  private readonly sectorHighlight: Phaser.GameObjects.Graphics;
+  private readonly sectorHighlight: Phaser.GameObjects.Graphics | null;
   private readonly blade: Phaser.GameObjects.Rectangle;
+  /** Рамка вокруг корпуса: видна от старта удара до полного конца анимации. */
+  private readonly attackCue: Phaser.GameObjects.Rectangle;
+  private readonly showSector: boolean;
 
-  constructor(scene: Phaser.Scene, bodyColor: number) {
+  constructor(
+    scene: Phaser.Scene,
+    bodyColor: number,
+    options: FighterViewOptions = {},
+  ) {
+    this.showSector = options.showSector ?? false;
+    const showReach = options.showReach ?? false;
+
+    this.attackCue = scene.add.rectangle(
+      0,
+      0,
+      BODY_DEPTH + 14,
+      BODY_SHOULDER_WIDTH + 14,
+    );
+    this.attackCue.setFillStyle(0xc4a574, 0.12);
+    this.attackCue.setStrokeStyle(3, 0xc4a574, 0.85);
+    this.attackCue.setVisible(false);
+
     const body = scene.add.rectangle(
       0,
       0,
@@ -31,37 +59,44 @@ export class FighterView {
       bodyColor,
     );
 
-    const sector = scene.add.graphics();
-    sector.fillStyle(0x6a7077, 0.25);
-    sector.lineStyle(2, 0x8a9098, 0.7);
-    sector.beginPath();
-    sector.moveTo(0, 0);
-    sector.arc(
-      0,
-      0,
-      SWORD_REACH_RADIUS,
-      -SWORD_SECTOR_HALF_ANGLE,
-      SWORD_SECTOR_HALF_ANGLE,
-      false,
-    );
-    sector.closePath();
-    sector.fillPath();
-    sector.strokePath();
+    const rootChildren: Phaser.GameObjects.GameObject[] = [];
 
-    const slotWidth = sectorSlotWidth();
-    sector.lineStyle(1, 0x8a9098, 0.9);
-    sector.beginPath();
-    for (let i = 1; i < SWORD_SECTOR_SLOT_COUNT; i += 1) {
-      const boundary = -SWORD_SECTOR_HALF_ANGLE + slotWidth * i;
+    if (this.showSector) {
+      const sector = scene.add.graphics();
+      sector.fillStyle(0x6a7077, 0.25);
+      sector.lineStyle(2, 0x8a9098, 0.7);
+      sector.beginPath();
       sector.moveTo(0, 0);
-      sector.lineTo(
-        Math.cos(boundary) * SWORD_REACH_RADIUS,
-        Math.sin(boundary) * SWORD_REACH_RADIUS,
+      sector.arc(
+        0,
+        0,
+        SWORD_REACH_RADIUS,
+        -SWORD_SECTOR_HALF_ANGLE,
+        SWORD_SECTOR_HALF_ANGLE,
+        false,
       );
-    }
-    sector.strokePath();
+      sector.closePath();
+      sector.fillPath();
+      sector.strokePath();
 
-    this.sectorHighlight = scene.add.graphics();
+      const slotWidth = sectorSlotWidth();
+      sector.lineStyle(1, 0x8a9098, 0.9);
+      sector.beginPath();
+      for (let i = 1; i < SWORD_SECTOR_SLOT_COUNT; i += 1) {
+        const boundary = -SWORD_SECTOR_HALF_ANGLE + slotWidth * i;
+        sector.moveTo(0, 0);
+        sector.lineTo(
+          Math.cos(boundary) * SWORD_REACH_RADIUS,
+          Math.sin(boundary) * SWORD_REACH_RADIUS,
+        );
+      }
+      sector.strokePath();
+
+      this.sectorHighlight = scene.add.graphics();
+      rootChildren.push(sector, this.sectorHighlight);
+    } else {
+      this.sectorHighlight = null;
+    }
 
     // Приглушённый тёмно-бордовый маркер досягаемости — не кислотный UI-красный.
     const damageReach = scene.add.rectangle(
@@ -71,15 +106,13 @@ export class FighterView {
       SWORD_THICKNESS,
       0x5a3034,
     );
+    damageReach.setVisible(showReach);
+
     this.blade = scene.add.rectangle(0, 0, SWORD_LENGTH, SWORD_THICKNESS, 0x9a9ea3);
 
     this.swordRoot = scene.add.container(0, 0, [damageReach, this.blade]);
-    this.root = scene.add.container(0, 0, [
-      sector,
-      this.sectorHighlight,
-      body,
-      this.swordRoot,
-    ]);
+    rootChildren.push(this.attackCue, body, this.swordRoot);
+    this.root = scene.add.container(0, 0, rootChildren);
 
     this.layoutBlade(SWORD_LENGTH);
   }
@@ -91,13 +124,17 @@ export class FighterView {
     readonly swordAngle: number;
     readonly swordLength: number;
     readonly swordSectorSlot: number;
+    readonly attacking: boolean;
   }): void {
     this.root.setPosition(fighter.x, fighter.y);
     this.root.setRotation(fighter.bodyFacing);
     const relativeSwordAngle = wrapAngle(fighter.swordAngle - fighter.bodyFacing);
     this.swordRoot.setRotation(relativeSwordAngle);
     this.layoutBlade(fighter.swordLength);
-    this.drawSectorHighlight(fighter.swordSectorSlot);
+    if (this.showSector) {
+      this.drawSectorHighlight(fighter.swordSectorSlot);
+    }
+    this.attackCue.setVisible(fighter.attacking);
   }
 
   private layoutBlade(swordLength: number): void {
@@ -107,6 +144,10 @@ export class FighterView {
 
   /** Подсветка слота по выбору курсора, а не по текущему углу в пути. */
   private drawSectorHighlight(slotIndex: number): void {
+    if (!this.sectorHighlight) {
+      return;
+    }
+
     const slotWidth = sectorSlotWidth();
     const index = Math.min(
       SWORD_SECTOR_SLOT_COUNT - 1,
