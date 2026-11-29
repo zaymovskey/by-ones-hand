@@ -1,4 +1,4 @@
-import { SWORD_SECTOR_HALF_ANGLE } from './heroLayout';
+import { SWORD_SECTOR_HALF_ANGLE } from "./heroLayout";
 
 /** Намерение движения: оси примерно от -1 до 1. */
 export interface MoveCommand {
@@ -23,7 +23,7 @@ export class Hero {
   private bodyFacing = 0;
   /** Абсолютный угол меча в мире (радианы). */
   private swordAngle = 0;
-  private readonly speed = 180;
+  private readonly speed = 360;
 
   applyMovement(move: MoveCommand, deltaSeconds: number): void {
     const length = Math.hypot(move.x, move.y);
