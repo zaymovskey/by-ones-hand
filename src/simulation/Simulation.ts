@@ -12,6 +12,8 @@ export interface SimulationSnapshot {
     readonly x: number;
     readonly y: number;
     readonly bodyFacing: number;
+    readonly swordAngle: number;
+    readonly swordLength: number;
   };
   readonly hero: {
     readonly x: number;
@@ -35,17 +37,26 @@ export class Simulation {
   private attackQueued = false;
 
   constructor() {
-    // Пока по умолчанию держим фокус на единственном враге.
+    // Пока смотрят друг на друга.
     this.hero.setFocus(this.enemy);
+    this.enemy.setFocus(this.hero);
   }
 
-  /** Включить фокус на любую цель (враг, точка, другой объект). */
+  /** Включить фокус героя на любую цель (враг, точка, другой объект). */
   setHeroFocus(target: Focusable | null): void {
     this.hero.setFocus(target);
   }
 
   clearHeroFocus(): void {
     this.hero.clearFocus();
+  }
+
+  setEnemyFocus(target: Focusable | null): void {
+    this.enemy.setFocus(target);
+  }
+
+  clearEnemyFocus(): void {
+    this.enemy.clearFocus();
   }
 
   setAttackCommand(attack: boolean): void {
@@ -65,6 +76,7 @@ export class Simulation {
   /** Актуальный курсор/корпус между шагами: цель для меча, без мгновенного поворота. */
   applyCursor(): void {
     this.hero.updateBodyFacingFromFocus();
+    this.enemy.updateBodyFacingFromFocus();
     this.hero.aimSwordToward(this.cursor);
     this.hero.clampSwordToSector();
   }
@@ -101,6 +113,7 @@ export class Simulation {
     }
 
     this.hero.updateBodyFacingFromFocus();
+    this.enemy.updateBodyFacingFromFocus();
     // Сначала меч догоняет курсор (тяжесть), потом фазы атаки / хит по уже актуальному углу.
     this.hero.aimSwordToward(this.cursor);
     this.hero.updateSwordFollow(deltaSeconds);

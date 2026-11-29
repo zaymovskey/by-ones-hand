@@ -1,27 +1,9 @@
 import type Phaser from 'phaser';
-import { BODY_DEPTH, BODY_SHOULDER_WIDTH } from '../simulation/heroLayout';
+import { FighterView } from './FighterView';
 
-/** Картинка врага. Пока только корпус-плечи из снимка. */
-export class EnemyView {
-  private readonly root: Phaser.GameObjects.Container;
-
+/** Картинка врага — тот же боец, тёмный корпус. */
+export class EnemyView extends FighterView {
   constructor(scene: Phaser.Scene) {
-    const body = scene.add.rectangle(
-      0,
-      0,
-      BODY_DEPTH,
-      BODY_SHOULDER_WIDTH,
-      0x8b3a3a,
-    );
-    this.root = scene.add.container(0, 0, [body]);
-  }
-
-  sync(enemy: {
-    readonly x: number;
-    readonly y: number;
-    readonly bodyFacing: number;
-  }): void {
-    this.root.setPosition(enemy.x, enemy.y);
-    this.root.setRotation(enemy.bodyFacing);
+    super(scene, 0x8b3a3a);
   }
 }
