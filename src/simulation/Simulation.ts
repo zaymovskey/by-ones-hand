@@ -142,6 +142,15 @@ export class Simulation {
       this.attackQueued = false;
     }
 
+    // AI видит замах до updateAttack — иначе в кадр перехода в удар уже поздно.
+    if (
+      this.enemy.updateParryAi(deltaSeconds, this.hero.canBeParried()) &&
+      this.hero.tryParry()
+    ) {
+      this.enemy.beginParryGuardTowardWorldAngle(this.hero.getSwordAngle());
+      console.log('враг парировал удар героя');
+    }
+
     const heroAttack = this.hero.updateAttack(deltaSeconds);
     this.applyLungeWithSlide(
       this.hero,
@@ -150,20 +159,24 @@ export class Simulation {
       heroAttack.lungeDistance,
     );
     if (heroAttack.struck) {
-      const hit = obbIntersects(
-        this.hero.getDamageBox(),
-        this.enemy.getHitBox(),
-      );
-      if (hit) {
-        this.enemy.takeDamage(ATTACK_DAMAGE);
-        console.log('враг получил урон');
-        this.checkDuelOver();
+      if (this.hero.isParried()) {
+        console.log('удар героя отбит');
       } else {
-        console.log('герой промахнулся');
+        const hit = obbIntersects(
+          this.hero.getDamageBox(),
+          this.enemy.getHitBox(),
+        );
+        if (hit) {
+          this.enemy.takeDamage(ATTACK_DAMAGE);
+          console.log('враг получил урон');
+          this.checkDuelOver();
+        } else {
+          console.log('герой промахнулся');
+        }
       }
     }
 
-    // Атака врага, затем парирование — до follow, чтобы отбив начался в этом же шаге.
+    // Атака врага, затем парирование игрока — до follow, чтобы отбив в том же шаге.
     const enemyAttack = this.enemy.update(deltaSeconds);
     this.applyLungeWithSlide(
       this.enemy,

@@ -47,6 +47,11 @@ export const ATTACK_LUNGE_DISTANCE = 52;
 
 /** Пауза AI врага между ударом и сменой слота / между сменой и ударом. */
 export const ENEMY_AI_PAUSE_SECONDS = 2;
+/**
+ * Задержка реакции на замах героя перед «нажатием» парирования.
+ * Меньше windup (0.45), иначе AI всегда опаздывает.
+ */
+export const ENEMY_PARRY_REACTION_SECONDS = 0.22;
 /** Скорость врага (чуть медленнее героя ~200). */
 export const ENEMY_MOVE_SPEED = 155;
 /**

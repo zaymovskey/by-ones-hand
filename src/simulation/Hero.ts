@@ -31,6 +31,8 @@ export class Hero extends Actor {
   private readonly speed = 200;
   /** >0: держим линию парирования, курсор меч не перебивает. */
   private parryGuardRemaining = 0;
+  /** Текущий удар героя успешно отбит врагом — урон не проходит. */
+  private parried = false;
 
   constructor() {
     super(-200, 0, 0);
@@ -59,11 +61,40 @@ export class Hero extends Actor {
   }
 
   tryStartAttack(): void {
+    if (!this.attack.isIdle()) {
+      return;
+    }
+    this.parried = false;
     this.attack.tryStart();
   }
 
   isAttacking(): boolean {
     return this.attack.isAttacking();
+  }
+
+  /** Парирование врага успевает только в замахе. */
+  canBeParried(): boolean {
+    return this.attack.canBeParried() && !this.parried;
+  }
+
+  /**
+   * Враг «нажал парирование»: успех только в замахе.
+   * @returns true если отбив только что принят (для анимации врага).
+   */
+  tryParry(): boolean {
+    if (!this.canBeParried()) {
+      return false;
+    }
+    this.parried = true;
+    return true;
+  }
+
+  isParried(): boolean {
+    return this.parried;
+  }
+
+  getSwordAngle(): number {
+    return this.sword.getAngle();
   }
 
   /** Выпад и флаг удара за этот шаг. */
@@ -135,8 +166,9 @@ export class Hero extends Actor {
       swordLength: this.sword.getLength(),
       swordSectorSlot: this.sword.getActiveSectorSlot(),
       attacking: this.attack.isAttacking() || this.isParrying(),
-      // Зелёная рамка на герое, пока идёт анимация отбива.
-      attackParried: this.isParrying(),
+      // Зелёный: сами отбиваем ИЛИ наш удар отбили.
+      attackParried:
+        this.isParrying() || (this.parried && this.attack.isAttacking()),
       health: this.getHealth(),
       maxHealth: this.getMaxHealth(),
     };

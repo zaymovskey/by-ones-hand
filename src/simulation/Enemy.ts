@@ -1,4 +1,5 @@
 import { Actor } from './Actor';
+import { wrapAngle } from './angles';
 import type { Obb } from './collision';
 import {
   BODY_DEPTH,
@@ -6,20 +7,27 @@ import {
   ENEMY_AI_PAUSE_SECONDS,
   ENEMY_IDEAL_RANGE,
   ENEMY_MOVE_SPEED,
+  ENEMY_PARRY_REACTION_SECONDS,
   ENEMY_RANGE_SLACK,
+  PARRY_GUARD_SECONDS,
+  PARRY_TURN_SPEED,
 } from './heroLayout';
 import type { MoveCommand } from './Hero';
 import { Sword } from './Sword';
 import { SwordAttack, type AttackStepResult } from './SwordAttack';
-import { SWORD_SECTOR_SLOT_COUNT } from './swordSector';
+import {
+  relativeAngleToSectorSlot,
+  SWORD_SECTOR_SLOT_COUNT,
+} from './swordSector';
 
 /**
  * Цикл атаки: пауза → удар → пауза → соседний слот → …
  * Плюс движение: держать кольцо дистанции до героя.
+ * Парирование: реакция на замах героя с задержкой (те же правила, что ПКМ).
  */
 type EnemyRoutine = 'pauseBeforeAttack' | 'attacking' | 'pauseBeforeShift';
 
-/** Враг: фокус на герое, автоатаки по слотам, преследование с дистанцией. */
+/** Враг: фокус на герое, автоатаки по слотам, преследование, отбив. */
 export class Enemy extends Actor {
   private readonly sword: Sword;
   private readonly attack: SwordAttack;
@@ -29,6 +37,13 @@ export class Enemy extends Actor {
   private sectorSlot = 0;
   /** Удар этой атаки успешно парирован — урон не проходит, индикация зелёная. */
   private parried = false;
+  /** >0: держим линию отбива (как ПКМ у героя). */
+  private parryGuardRemaining = 0;
+  /** Видим замах героя — копим реакцию. */
+  private parryAiTracking = false;
+  private parryAiElapsed = 0;
+  /** Уже «нажали» парирование на этот замах (одна попытка). */
+  private parryAiFired = false;
 
   constructor() {
     // Старт справа, смотрит влево — навстречу герою.
@@ -60,6 +75,59 @@ export class Enemy extends Actor {
     return this.parried;
   }
 
+  isParrying(): boolean {
+    return this.parryGuardRemaining > 0;
+  }
+
+  /**
+   * Анимация отбива — та же геометрия, что у героя.
+   * +π навстречу, затем минус из‑за бокового сдвига клинка.
+   */
+  beginParryGuardTowardWorldAngle(heroSwordWorldAngle: number): void {
+    this.parryGuardRemaining = PARRY_GUARD_SECONDS;
+    const towardHeroLine = wrapAngle(
+      heroSwordWorldAngle + Math.PI - this.bodyFacing,
+    );
+    const guardRelative = wrapAngle(-towardHeroLine);
+    const slot = relativeAngleToSectorSlot(guardRelative);
+    this.sword.setSectorSlot(slot, this.bodyFacing);
+  }
+
+  /**
+   * Реакция на видимый замах героя.
+   * @returns true в шаг, когда AI «нажимает» парирование (после задержки).
+   */
+  updateParryAi(deltaSeconds: number, heroWindupVisible: boolean): boolean {
+    if (!heroWindupVisible) {
+      this.parryAiTracking = false;
+      this.parryAiElapsed = 0;
+      this.parryAiFired = false;
+      return false;
+    }
+
+    if (!this.parryAiTracking) {
+      this.parryAiTracking = true;
+      this.parryAiElapsed = 0;
+      this.parryAiFired = false;
+    }
+
+    // Свой удар или уже в отбиве — не парим.
+    if (
+      this.parryAiFired ||
+      this.routine === 'attacking' ||
+      this.isParrying()
+    ) {
+      return false;
+    }
+
+    this.parryAiElapsed += deltaSeconds;
+    if (this.parryAiElapsed >= ENEMY_PARRY_REACTION_SECONDS) {
+      this.parryAiFired = true;
+      return true;
+    }
+    return false;
+  }
+
   getSwordSectorSlot(): number {
     return this.sword.getActiveSectorSlot();
   }
@@ -74,10 +142,10 @@ export class Enemy extends Actor {
 
   /**
    * Кольцо дистанции: ближе ideal−slack → назад, дальше ideal+slack → вперёд.
-   * Во время атаки WASD/AI нет — только выпад из SwordAttack.
+   * Во время атаки/отбива шагов нет — только выпад из SwordAttack.
    */
   decideMove(heroPosition: { readonly x: number; readonly y: number }): MoveCommand {
-    if (this.routine === 'attacking') {
+    if (this.routine === 'attacking' || this.isParrying()) {
       return { x: 0, y: 0 };
     }
 
@@ -117,11 +185,16 @@ export class Enemy extends Actor {
    * @returns struck + выпад за шаг (выпад >0 только в attacking).
    */
   update(deltaSeconds: number): AttackStepResult {
-    this.sword.follow(deltaSeconds, this.bodyFacing);
+    this.updateSwordFollow(deltaSeconds);
 
     if (this.routine === 'pauseBeforeAttack') {
-      this.pauseElapsed += deltaSeconds;
-      if (this.pauseElapsed >= ENEMY_AI_PAUSE_SECONDS) {
+      if (!this.isParrying()) {
+        this.pauseElapsed += deltaSeconds;
+      }
+      if (
+        this.pauseElapsed >= ENEMY_AI_PAUSE_SECONDS &&
+        !this.isParrying()
+      ) {
         this.parried = false;
         this.attack.tryStart();
         this.routine = 'attacking';
@@ -141,8 +214,13 @@ export class Enemy extends Actor {
     }
 
     // pauseBeforeShift
-    this.pauseElapsed += deltaSeconds;
-    if (this.pauseElapsed >= ENEMY_AI_PAUSE_SECONDS) {
+    if (!this.isParrying()) {
+      this.pauseElapsed += deltaSeconds;
+    }
+    if (
+      this.pauseElapsed >= ENEMY_AI_PAUSE_SECONDS &&
+      !this.isParrying()
+    ) {
       this.sectorSlot = (this.sectorSlot + 1) % SWORD_SECTOR_SLOT_COUNT;
       this.sword.setSectorSlot(this.sectorSlot, this.bodyFacing);
       this.routine = 'pauseBeforeAttack';
@@ -170,9 +248,9 @@ export class Enemy extends Actor {
       swordAngle: this.sword.getAngle(),
       swordLength: this.sword.getLength(),
       swordSectorSlot: this.sword.getActiveSectorSlot(),
-      attacking: this.attack.isAttacking(),
-      // Зелёная индикация до конца всей анимации удара.
-      attackParried: this.parried && this.attack.isAttacking(),
+      attacking: this.attack.isAttacking() || this.isParrying(),
+      attackParried:
+        this.isParrying() || (this.parried && this.attack.isAttacking()),
       health: this.getHealth(),
       maxHealth: this.getMaxHealth(),
     };
@@ -190,5 +268,18 @@ export class Enemy extends Actor {
 
   getDamageBox(): Obb {
     return this.sword.getDamageBox(this.x, this.y);
+  }
+
+  private updateSwordFollow(deltaSeconds: number): void {
+    if (this.parryGuardRemaining > 0) {
+      this.parryGuardRemaining = Math.max(
+        0,
+        this.parryGuardRemaining - deltaSeconds,
+      );
+      this.sword.retargetActiveSlot(this.bodyFacing);
+      this.sword.follow(deltaSeconds, this.bodyFacing, PARRY_TURN_SPEED);
+      return;
+    }
+    this.sword.follow(deltaSeconds, this.bodyFacing);
   }
 }
