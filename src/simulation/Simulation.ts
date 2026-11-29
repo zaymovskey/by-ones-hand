@@ -1,10 +1,10 @@
-import { obbIntersects } from './collision';
-import { Enemy } from './Enemy';
-import type { Focusable } from './Focusable';
-import { Hero, type CursorCommand, type MoveCommand } from './Hero';
+import { obbIntersects } from "./collision";
+import { Enemy } from "./Enemy";
+import type { Focusable } from "./Focusable";
+import { Hero, type CursorCommand, type MoveCommand } from "./Hero";
 
-export type { CursorCommand, MoveCommand } from './Hero';
-export type { Focusable } from './Focusable';
+export type { CursorCommand, MoveCommand } from "./Hero";
+export type { Focusable } from "./Focusable";
 
 /** Публичная readonly-граница, которую потребляет слой представления. */
 export interface SimulationSnapshot {
@@ -14,6 +14,7 @@ export interface SimulationSnapshot {
     readonly bodyFacing: number;
     readonly swordAngle: number;
     readonly swordLength: number;
+    readonly swordSectorSlot: number;
   };
   readonly hero: {
     readonly x: number;
@@ -21,6 +22,7 @@ export interface SimulationSnapshot {
     readonly bodyFacing: number;
     readonly swordAngle: number;
     readonly swordLength: number;
+    readonly swordSectorSlot: number;
   };
 }
 
@@ -84,7 +86,7 @@ export class Simulation {
   step(deltaSeconds: number): void {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
       throw new RangeError(
-        'Simulation step must be a positive finite duration.',
+        "Simulation step must be a positive finite duration.",
       );
     }
     const prevPosition = this.hero.getPosition();
@@ -130,7 +132,7 @@ export class Simulation {
         this.hero.getDamageBox(),
         this.enemy.getHitBox(),
       );
-      console.log(hit ? 'hit' : 'miss');
+      console.log(hit ? "враг получил урон" : "герой промахнулся");
     }
   }
 

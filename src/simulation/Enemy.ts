@@ -25,6 +25,7 @@ export class Enemy extends Actor {
     readonly bodyFacing: number;
     readonly swordAngle: number;
     readonly swordLength: number;
+    readonly swordSectorSlot: number;
   } {
     return {
       x: this.x,
@@ -32,6 +33,7 @@ export class Enemy extends Actor {
       bodyFacing: this.bodyFacing,
       swordAngle: this.sword.getAngle(),
       swordLength: this.sword.getLength(),
+      swordSectorSlot: this.sword.getActiveSectorSlot(),
     };
   }
 

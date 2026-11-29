@@ -10,6 +10,10 @@ import {
   SWORD_SECTOR_HALF_ANGLE,
   SWORD_THICKNESS,
 } from '../simulation/heroLayout';
+import {
+  sectorSlotWidth,
+  SWORD_SECTOR_SLOT_COUNT,
+} from '../simulation/swordSector';
 
 /** Общая картинка бойца: корпус, сектор, клинок. Только чтение снимка. */
 export class FighterView {
@@ -44,20 +48,17 @@ export class FighterView {
     sector.fillPath();
     sector.strokePath();
 
-    const thirdBoundaryA = -SWORD_SECTOR_HALF_ANGLE / 3;
-    const thirdBoundaryB = SWORD_SECTOR_HALF_ANGLE / 3;
+    const slotWidth = sectorSlotWidth();
     sector.lineStyle(1, 0x8a9098, 0.9);
     sector.beginPath();
-    sector.moveTo(0, 0);
-    sector.lineTo(
-      Math.cos(thirdBoundaryA) * SWORD_REACH_RADIUS,
-      Math.sin(thirdBoundaryA) * SWORD_REACH_RADIUS,
-    );
-    sector.moveTo(0, 0);
-    sector.lineTo(
-      Math.cos(thirdBoundaryB) * SWORD_REACH_RADIUS,
-      Math.sin(thirdBoundaryB) * SWORD_REACH_RADIUS,
-    );
+    for (let i = 1; i < SWORD_SECTOR_SLOT_COUNT; i += 1) {
+      const boundary = -SWORD_SECTOR_HALF_ANGLE + slotWidth * i;
+      sector.moveTo(0, 0);
+      sector.lineTo(
+        Math.cos(boundary) * SWORD_REACH_RADIUS,
+        Math.sin(boundary) * SWORD_REACH_RADIUS,
+      );
+    }
     sector.strokePath();
 
     this.sectorHighlight = scene.add.graphics();
@@ -88,13 +89,14 @@ export class FighterView {
     readonly bodyFacing: number;
     readonly swordAngle: number;
     readonly swordLength: number;
+    readonly swordSectorSlot: number;
   }): void {
     this.root.setPosition(fighter.x, fighter.y);
     this.root.setRotation(fighter.bodyFacing);
     const relativeSwordAngle = wrapAngle(fighter.swordAngle - fighter.bodyFacing);
     this.swordRoot.setRotation(relativeSwordAngle);
     this.layoutBlade(fighter.swordLength);
-    this.drawSectorHighlight(relativeSwordAngle);
+    this.drawSectorHighlight(fighter.swordSectorSlot);
   }
 
   private layoutBlade(swordLength: number): void {
@@ -102,18 +104,15 @@ export class FighterView {
     this.blade.setPosition(BODY_FRONT + SWORD_GAP + swordLength / 2, 0);
   }
 
-  private drawSectorHighlight(relativeSwordAngle: number): void {
-    const sectorStart = -SWORD_SECTOR_HALF_ANGLE;
-    const sectorEnd = SWORD_SECTOR_HALF_ANGLE;
-    const sectorWidth = (sectorEnd - sectorStart) / 3;
-
-    let activeStart = sectorStart;
-    if (relativeSwordAngle >= sectorStart + sectorWidth * 2) {
-      activeStart = sectorStart + sectorWidth * 2;
-    } else if (relativeSwordAngle >= sectorStart + sectorWidth) {
-      activeStart = sectorStart + sectorWidth;
-    }
-    const activeEnd = activeStart + sectorWidth;
+  /** Подсветка слота по выбору курсора, а не по текущему углу в пути. */
+  private drawSectorHighlight(slotIndex: number): void {
+    const slotWidth = sectorSlotWidth();
+    const index = Math.min(
+      SWORD_SECTOR_SLOT_COUNT - 1,
+      Math.max(0, slotIndex),
+    );
+    const activeStart = -SWORD_SECTOR_HALF_ANGLE + slotWidth * index;
+    const activeEnd = activeStart + slotWidth;
 
     this.sectorHighlight.clear();
     this.sectorHighlight.fillStyle(0xb8bec7, 0.22);

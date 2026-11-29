@@ -9,16 +9,22 @@ import {
   SWORD_THICKNESS,
   SWORD_TURN_SPEED,
 } from './heroLayout';
+import {
+  relativeAngleToSectorSlot,
+  sectorSlotRestRelative,
+} from './swordSector';
 
 /**
- * Двуручный меч в симуляции: угол, длина, сектор относительно корпуса.
- * Кто крутит меч (игрок / AI / «заморожен вперёд») — решает владелец.
+ * Двуручный меч в симуляции: угол, длина, слоты сектора относительно корпуса.
+ * Кто выбирает слот (игрок / AI / «заморожен вперёд») — решает владелец.
  */
 export class Sword {
   /** Абсолютный угол в мире (радианы). */
   private angle: number;
-  /** Куда хотим смотреть; angle догоняет с тяжестью. */
+  /** Упор выбранного слота; angle догоняет с тяжестью и фиксируется. */
   private desiredAngle: number;
+  /** Активный слот 0..2 — куда целимся курсором (для подсветки/чтения). */
+  private activeSectorSlot = 1;
   private length = SWORD_LENGTH;
 
   constructor(initialAngle = 0) {
@@ -34,17 +40,25 @@ export class Sword {
     return this.length;
   }
 
+  getActiveSectorSlot(): number {
+    return this.activeSectorSlot;
+  }
+
   setLength(length: number): void {
     this.length = length;
   }
 
-  /** Жёстко выставить клинок прямо вперёд корпуса (пока так у врага). */
+  /** Жёстко выставить клинок в центральный слот (пока так у врага). */
   alignForward(bodyFacing: number): void {
-    this.angle = bodyFacing;
-    this.desiredAngle = bodyFacing;
+    this.activeSectorSlot = 1;
+    this.desiredAngle = bodyFacing + sectorSlotRestRelative(1);
+    this.angle = this.desiredAngle;
   }
 
-  /** Запомнить желаемый угол по мировой точке (в пределах сектора корпуса). */
+  /**
+   * Курсор выбирает один из трёх слотов; desired — фиксированная точка слота.
+   * Сам клинок доезжает туда через follow (тяжесть), не липнет к мыши внутри слота.
+   */
   aimToward(
     targetX: number,
     targetY: number,
@@ -58,13 +72,10 @@ export class Sword {
       return;
     }
 
-    const desired = Math.atan2(dy, dx);
-    const relative = clampAngle(
-      wrapAngle(desired - bodyFacing),
-      -SWORD_SECTOR_HALF_ANGLE,
-      SWORD_SECTOR_HALF_ANGLE,
-    );
-    this.desiredAngle = bodyFacing + relative;
+    const relative = wrapAngle(Math.atan2(dy, dx) - bodyFacing);
+    this.activeSectorSlot = relativeAngleToSectorSlot(relative);
+    this.desiredAngle =
+      bodyFacing + sectorSlotRestRelative(this.activeSectorSlot);
   }
 
   /** Догонять desired с ограниченной угловой скоростью, затем зажать в сектор. */
