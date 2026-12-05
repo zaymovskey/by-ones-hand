@@ -36,6 +36,7 @@ export class StarterScene extends Phaser.Scene {
     this.updateWorld = updateWorld;
   }
 
+  // Phaser вызывает этот метод один раз при создании сцены.
   create(): void {
     this.cameras.main.setBackgroundColor("#151719");
     this.input.mouse?.disableContextMenu();
@@ -47,6 +48,7 @@ export class StarterScene extends Phaser.Scene {
     this.cameras.main.centerOn(0, 0);
   }
 
+  // Phaser вызывает этот метод каждый кадр.
   update(_time: number, deltaMilliseconds: number): void {
     let heroX = 0;
     let heroY = 0;

@@ -1,9 +1,4 @@
-import {
-  Simulation,
-  type CursorCommand,
-  type MoveCommand,
-  type SimulationSnapshot,
-} from "../simulation/Simulation";
+import type { Simulation } from '../simulation/Simulation';
 
 /** Длина одного шага правил мира. Всегда одинаковая, не зависит от FPS. */
 const STEP_SECONDS = 1 / 60;
@@ -12,49 +7,25 @@ const STEP_SECONDS = 1 / 60;
 const MAX_FRAME_SECONDS = 0.1;
 
 /**
- * Метроном между Phaser и симуляцией.
- * Кадр экрана бывает разной длины; мир крутим только порциями по STEP_SECONDS.
+ * Только метроном: кадр экрана → порции step по STEP_SECONDS.
+ * Ввод и смена дуэли сюда не входят.
  */
 export class SimulationRunner {
-  private simulation = new Simulation();
-
   /** Копилка непрокрученного времени (в секундах). */
   private accumulator = 0;
-  /** После кадра с duelOver на следующем апдейте поднимаем новую дуэль. */
-  private pendingReset = false;
 
-  updateWorld(
-    frameSeconds: number,
-    move: MoveCommand = { x: 0, y: 0 },
-    cursor: CursorCommand = { x: 0, y: 0 },
-    attack: boolean = false,
-    parry: boolean = false,
-  ): SimulationSnapshot {
-    if (this.pendingReset) {
-      this.simulation = new Simulation();
-      this.accumulator = 0;
-      this.pendingReset = false;
-    }
+  reset(): void {
+    this.accumulator = 0;
+  }
 
-    this.simulation.setMoveCommand(move);
-    this.simulation.setCursorCommand(cursor);
-    this.simulation.setAttackCommand(attack);
-    this.simulation.setParryCommand(parry);
-
+  tick(simulation: Simulation, frameSeconds: number): void {
     this.accumulator += Math.min(Math.max(frameSeconds, 0), MAX_FRAME_SECONDS);
 
     while (this.accumulator >= STEP_SECONDS) {
-      this.simulation.step(STEP_SECONDS);
+      simulation.step(STEP_SECONDS);
       this.accumulator -= STEP_SECONDS;
     }
 
-    this.simulation.applyCursor();
-
-    const snapshot = this.simulation.getSnapshot();
-    if (snapshot.duelOver) {
-      // location.reload в Electron режется will-navigate — сбрасываем симуляцию сами.
-      this.pendingReset = true;
-    }
-    return snapshot;
+    simulation.applyCursor();
   }
 }
